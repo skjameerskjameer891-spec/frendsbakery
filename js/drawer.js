@@ -1,7 +1,7 @@
 const drawerItems = [
   ['home','Home'],['dashboard','Dashboard'],['add-sale','Add Sale'],['sales','Sales'],['products','Products'],
   ['inventory','Inventory'],['customers','Customers'],['expenses','Expenses'],['reports','Reports'],
-  ['import','Import/Export'],['ai','AI Assistant'],['branches','Branches'],['license','License'],
+  ['import','Import/Export'],['ai','AI Assistant'],['branches','Branches'],
   ['pricing','Pricing'],['settings','Settings'],['admin','Super Admin']
 ];
 

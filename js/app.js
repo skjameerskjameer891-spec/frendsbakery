@@ -16,7 +16,7 @@ function seed(){
  save();
 }
 if(!db||!db.products)seed();
-const PAGES=[['home','🏠 Home'],['dashboard','📊 Dashboard'],['add-sale','➕ Add Sale'],['sales','🧾 Sales'],['products','🎂 Products'],['inventory','📦 Inventory'],['customers','👥 Customers'],['expenses','💸 Expenses & P&L'],['reports','📈 Reports'],['import','📥 Import / Export'],['ai','🤖 AI Assistant'],['branches','🏪 Branches & Staff'],['license','💳 License & UPI'],['pricing','🏷️ Pricing'],['settings','⚙️ Settings'],['admin','🛡️ Super Admin']];
+const PAGES=[['home','🏠 Home'],['dashboard','📊 Dashboard'],['add-sale','➕ Add Sale'],['sales','🧾 Sales'],['products','🎂 Products'],['inventory','📦 Inventory'],['customers','👥 Customers'],['expenses','💸 Expenses & P&L'],['reports','📈 Reports'],['import','📥 Import / Export'],['ai','🤖 AI Assistant'],['branches','🏪 Branches & Staff'],['pricing','🏷️ Pricing'],['settings','⚙️ Settings'],['admin','🛡️ Super Admin']];
 function initNav(){$('#nav').innerHTML=PAGES.map(p=>`<button class="ghost ${page==p[0]?'active':''}" onclick="show('${p[0]}')">${p[1]}</button>`).join('');
  $('#branchSel').innerHTML='<option value="0">All Branches</option>'+db.branches.map(b=>`<option value="${b.id}">${b.name}</option>`).join('');
  $('#mode').textContent=CONFIG.SUPABASE_URL?'Mode: Supabase connected (config set)':'Mode: Local (browser saved)';}
@@ -35,7 +35,7 @@ function totals(list){list=list.filter(s=>s.status=='Completed');let gross=0,dis
  list.forEach(s=>{s.items.forEach(i=>{gross+=i.qty*i.price;cogs+=i.qty*i.cost});disc+=+s.discount||0;tax+=+s.tax||0});
  let net=gross-disc+tax,exp=scoped(db.expenses).filter(e=>!e.deleted).reduce((a,e)=>a+ +e.amount,0);
  return{gross,disc,tax,net,cogs,gp:net-tax-cogs,exp,np:net-tax-cogs-exp,orders:list.length}}
-function show(p){page=p;initNav();render();window.scrollTo(0,0)}
+function show(p){if(p==='license')p='pricing';page=p;initNav();render();window.scrollTo(0,0)}
 function render(){let t=totals(scoped(db.sales)),tt=totals(scoped(db.sales).filter(s=>s.date==today()));
  const card=(a,b,c='')=>`<div class="card"><div class="muted">${a}</div><div class="big">${b}</div><div class="muted">${c}</div></div>`;
  if(page=='home'){$('#app').innerHTML=`<div class="hero"><h1>${db.business.name} Sales Analytics</h1>
