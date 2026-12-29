@@ -1,0 +1,10 @@
+{
+  "name": "Friends Bakery Sales Analytics",
+  "short_name": "Friends Bakery",
+  "description": "Sales, inventory, expenses and bakery analytics",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0f1115",
+  "theme_color": "#171a21",
+  "icons": []
+}

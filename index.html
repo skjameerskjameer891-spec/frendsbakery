@@ -1,23 +1,37 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Friends Bakery Sales Analytics</title>
-<meta name="description" content="Multi-business sales management and analytics platform">
-<link rel="stylesheet" href="css/style.css"></head>
+<html lang="en">
+<head>
+ <meta charset="UTF-8">
+ <meta name="viewport" content="width=device-width,initial-scale=1">
+ <meta name="theme-color" content="#171a21">
+ <meta name="description" content="Friends Bakery sales, inventory, customer, expense and profit management">
+ <title>Friends Bakery Sales Analytics</title>
+ <link rel="manifest" href="manifest.webmanifest">
+ <link rel="stylesheet" href="css/style.css">
+</head>
 <body>
+<a class="skip-link" href="#app">Skip to main content</a>
 <header>
  <div class="brand">🍰 Friends Bakery <span>Sales Analytics</span></div>
  <div class="head-btns">
-  <select id="branchSel" onchange="render()"></select>
-  <button class="ghost" onclick="toggleTheme()">🌙 / ☀️</button>
-  <button onclick="show('admin')">Super Admin</button>
+  <label class="sr-only" for="branchSel">Branch</label>
+  <select id="branchSel" aria-label="Select branch" onchange="render()"></select>
+  <button class="ghost" id="themeBtn" type="button" onclick="toggleTheme()" aria-label="Toggle color theme">🌙 / ☀️</button>
+  <button type="button" onclick="show('admin')">Super Admin</button>
  </div>
 </header>
 <div class="layout">
- <aside><nav id="nav"></nav>
+ <aside><nav id="nav" aria-label="Main navigation"></nav>
  <div class="side-note">Currency: ₹ INR<br>Timezone: Asia/Kolkata<br><span id="mode"></span></div></aside>
- <main id="app"></main>
+ <main id="app" tabindex="-1"></main>
 </div>
-<div id="toast"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<noscript>This website needs JavaScript to manage sales and inventory.</noscript>
 <script src="js/config.js"></script>
+<script src="js/safe.js"></script>
 <script src="js/app.js"></script>
-</body></html>
+<script>
+if('serviceWorker' in navigator && location.protocol !== 'file:'){navigator.serviceWorker.register('./sw.js').catch(()=>{})}
+</script>
+</body>
+</html>

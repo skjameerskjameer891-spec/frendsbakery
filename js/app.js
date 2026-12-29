@@ -1,4 +1,3 @@
-
 const $=s=>document.querySelector(s);
 const fmt=n=>'₹'+Number(n||0).toLocaleString('en-IN',{maximumFractionDigits:2});
 const today=()=>new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'});
@@ -36,7 +35,13 @@ const PAGES=[['home','🏠 Home'],['dashboard','📊 Dashboard'],['add-sale','�
 function initNav(){$('#nav').innerHTML=PAGES.map(p=>`<button class="ghost ${page==p[0]?'active':''}" onclick="show('${p[0]}')">${p[1]}</button>`).join('');
  $('#branchSel').innerHTML='<option value="0">All Branches</option>'+db.branches.map(b=>`<option value="${b.id}">${b.name}</option>`).join('');
  $('#mode').textContent=CONFIG.SUPABASE_URL?'Mode: Supabase connected (config set)':'Mode: Local (browser saved)';}
-function toggleTheme(){document.body.classList.toggle('light')}
+function toggleTheme(){
+ document.body.classList.toggle('light');
+ localStorage.setItem('fb_theme',document.body.classList.contains('light')?'light':'dark');
+ if($('#themeBtn'))$('#themeBtn').setAttribute('aria-pressed',document.body.classList.contains('light')?'true':'false');
+}
+function applySavedTheme(){if(localStorage.getItem('fb_theme')==='light')document.body.classList.add('light')}
+applySavedTheme();
 function toast(m){let t=$('#toast');t.textContent=m;t.style.display='block';setTimeout(()=>t.style.display='none',2800)}
 function branchId(){return +($('#branchSel')?.value||0)}
 function scoped(list){let b=branchId();return b?list.filter(x=>x.branch==b):list}
@@ -191,7 +196,7 @@ function addSale(){let p=db.products.find(x=>x.id==$('#pid').value),qty=+$('#qty
 function refund(id){if(!confirm('Refund/cancel this sale? Stock will be restored.'))return;let s=db.sales.find(x=>x.id==id);
  if(!s||s.status!='Completed')return;s.status='Refunded';s.items.forEach(i=>{let p=db.products.find(x=>x.id==i.pid);if(p)p.stock+=i.qty});
  audit('Refund '+s.inv);save();render();toast('Refunded. Stock restored.')}
-function receipt(id){let s=db.sales.find(x=>x.id==id);alert(db.business.name+'\n'+s.inv+' • '+s.date+'\n'+s.items.map(i=>i.name+' x'+i.qty+' = '+fmt(i.qty*i.price)).join('\n')+'\nDiscount: -'+fmt(s.discount)+'\nTOTAL: '+fmt(saleNet(s))+' ('+s.pay+')\nThank you!')}
+function receipt(id){let s=db.sales.find(x=>x.id==id);if(!s)return;let w=window.open('','_blank','width=420,height=700');if(!w)return toast('Allow popups to print receipts');let lines=s.items.map(i=>'<tr><td>'+escapeHtml(i.name)+' × '+i.qty+'</td><td style="text-align:right">'+fmt(i.qty*i.price)+'</td></tr>').join('');w.document.write('<html><head><title>Receipt '+s.inv+'</title><style>body{font-family:Arial;max-width:360px;margin:auto;padding:16px}h2,.muted{text-align:center}table{width:100%;border-collapse:collapse}td{padding:7px 2px;border-bottom:1px dashed #bbb}.total{font-size:18px;font-weight:bold}@media print{button{display:none}}</style></head><body><h2>'+escapeHtml(db.business.name)+'</h2><p class="muted">'+escapeHtml(db.business.address||'')+'<br>'+escapeHtml(db.business.phone||'')+'</p><p><b>'+s.inv+'</b><br>'+s.date+'<br>Payment: '+escapeHtml(s.pay)+'</p><table>'+lines+'<tr><td>Discount</td><td style="text-align:right">-'+fmt(s.discount)+'</td></tr><tr><td>Tax</td><td style="text-align:right">'+fmt(s.tax)+'</td></tr><tr><td class="total">TOTAL</td><td class="total" style="text-align:right">'+fmt(saleNet(s))+'</td></tr></table><p class="muted">Thank you for your purchase!</p><button onclick="window.print()">Print Receipt</button></body></html>');w.document.close()}
 function addProduct(){let name=$('#pn').value.trim();if(!name)return toast('Enter product name');
  db.products.push({id:Date.now(),name,sku:'SKU'+String(Date.now()).slice(-5),cat:$('#pcat').value||'General',cost:+$('#pc').value||0,price:+$('#pp').value||0,stock:+$('#ps').value||0,min:+$('#pmin').value||5,unit:'pc',tax:0,active:true});
  save();render();toast('Product added')}
