@@ -177,4 +177,14 @@
       }
     }
   };
+
+  window.show = function (nextPage) {
+    page = nextPage;
+    const drawerNav = document.getElementById('drawerNav');
+    if (drawerNav) drawerNav.querySelectorAll('button').forEach(button => button.classList.toggle('active', button.textContent.trim() === (PAGES.find(p => p[0] === page)?.[1] || '')));
+    const branch = document.getElementById('branchSel');
+    if (branch && branch.options.length === 0) branch.innerHTML = '<option value="0">All Branches</option>' + db.branches.map(b => `<option value="${b.id}">${b.name}</option>`).join('');
+    window.render();
+    window.scrollTo(0, 0);
+  };
 })();
