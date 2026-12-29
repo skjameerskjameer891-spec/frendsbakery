@@ -18,8 +18,7 @@
   }
 
   async function writeSharedData() {
-    if (syncing || typeof db === 'undefined') return;
-    syncing = true;
+    if (typeof db === 'undefined') return;
     try {
       await fetch(restUrl, {
         method: 'POST',
@@ -27,7 +26,6 @@
         body: JSON.stringify([{ state_key: 'friends-bakery-live', payload: db, updated_at: new Date().toISOString() }])
       });
     } catch (_) {}
-    syncing = false;
   }
 
   async function syncNow() {
