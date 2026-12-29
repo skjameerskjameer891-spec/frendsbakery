@@ -32,13 +32,13 @@
         </section>
 
         <section class="experience-section reveal-section">
-          <div class="experience-image reveal reveal-left parallax-media">
-            <img src="images/friends-bakery-hero.jpg?v=645e09f" alt="Chocolate cake and fresh bakery items" width="1600" height="900" fetchpriority="high">
-          </div>
-          <div class="experience-copy reveal reveal-right">
+          <div class="experience-copy reveal reveal-left">
             <p class="section-kicker">Crafted daily</p>
             <h2>Made fresh for every celebration</h2>
             <p>From rich chocolate cakes to everyday bakery favourites, every order is prepared with care, quality and a warm Friends Bakery welcome.</p>
+          </div>
+          <div class="experience-image reveal reveal-right parallax-media">
+            <img src="images/bakery-celebration.jpg?v=celebration-visible" alt="Chocolate celebration cake beside Made fresh for every celebration" width="1600" height="900" fetchpriority="high">
           </div>
         </section>
 
