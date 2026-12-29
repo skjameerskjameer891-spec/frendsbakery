@@ -58,6 +58,26 @@
     save(); render(); toast('Product archived; historical data preserved');
   };
 
+  function nextCustomerId() {
+    const max = db.customers.reduce((n, c) => {
+      const match = String(c.id || '').match(/(\d+)$/);
+      return Math.max(n, match ? Number(match[1]) : 0);
+    }, 0);
+    return 'FB-' + String(max + 1).padStart(5, '0');
+  }
+
+  window.addCustomer = function () {
+    const name = document.getElementById('cn')?.value.trim();
+    const phone = document.getElementById('cp')?.value.trim() || '';
+    if (!name) return toast('Enter customer name');
+    const existing = db.customers.find(c => c.name.toLowerCase() === name.toLowerCase() && c.phone === phone);
+    if (existing) return toast('Customer already exists: ' + existing.id);
+    const id = nextCustomerId();
+    db.customers.push({ id, name, phone });
+    audit('Customer added ' + id + ' ' + name);
+    save(); render(); toast('Customer created ' + id);
+  };
+
   window.addSale = function () {
     const productId = document.getElementById('pid')?.value;
     const product = db.products.find(p => String(p.id) === String(productId) && p.active);
@@ -66,18 +86,33 @@
     if (!Number.isFinite(qty) || qty < 1) return toast('Enter a valid quantity');
     if (qty > Number(product.stock)) return toast('Not enough stock. Only ' + product.stock + ' left');
 
+    const nameInput = document.getElementById('custName');
+    const customerName = nameInput?.value.trim();
+    let customerId = document.getElementById('cust')?.value;
+    if (customerName) {
+      let customer = db.customers.find(c => c.name.toLowerCase() === customerName.toLowerCase());
+      if (!customer) {
+        customerId = nextCustomerId();
+        customer = { id: customerId, name: customerName, phone: document.getElementById('custPhone')?.value.trim() || '' };
+        db.customers.push(customer);
+      } else {
+        customerId = customer.id;
+      }
+    }
+
+    if (!customerId) customerId = 'Walk-in';
     const inv = 'FB-INV-' + String(db.sales.length + 1).padStart(4, '0');
     db.sales.push({
       id: Date.now(), inv, date: document.getElementById('sdate')?.value || today(),
-      branch: Number(document.getElementById('br')?.value || 1), customer: document.getElementById('cust')?.value,
+      branch: Number(document.getElementById('br')?.value || 1), customer: customerId,
       items: [{ pid: product.id, name: product.name, qty, price: product.price, cost: product.cost }],
       discount: Number(document.getElementById('disc')?.value || 0), tax: Number(document.getElementById('tax')?.value || 0),
       pay: document.getElementById('pay')?.value || 'Cash', status: 'Completed', staff: 'Owner'
     });
     product.stock = Math.max(0, Number(product.stock) - qty);
     db.stockMoves.push(today() + ' • ' + product.name + ' -' + qty + ' (Sale ' + inv + ')');
-    audit('Sale ' + inv + ' ' + fmt(qty * product.price));
-    save(); toast('Sale saved ' + inv); show('sales');
+    audit('Sale ' + inv + ' • Customer ' + customerId);
+    save(); toast('Sale saved ' + inv + ' for ' + customerId); show('sales');
   };
 
   const originalRender = window.render;
@@ -102,6 +137,10 @@
     }
 
     if (page === 'customers') {
+      document.querySelectorAll('#app button').forEach(button => {
+        if (button.textContent.includes('Add Customer')) button.textContent = 'Add Customer — ID Generated Automatically';
+      });
+
       document.querySelectorAll('#app .card').forEach(card => {
         if (card.textContent.includes('SILVER ELIGIBLE') || card.textContent.includes('GOLD ELIGIBLE') || card.textContent.includes('PLATINUM ELIGIBLE')) {
           const nameMatch = card.querySelector('b')?.textContent.match(/(FB-\d+)/);
@@ -121,6 +160,21 @@
       document.querySelectorAll('#app .card').forEach(card => {
         if (card.textContent.includes('Archive')) card.remove();
       });
+    }
+
+    if (page === 'add-sale') {
+      const customerSelect = document.getElementById('cust');
+      if (customerSelect) {
+        const holder = customerSelect.closest('div');
+        if (holder) {
+          holder.innerHTML = '<label>Customer Name</label><input id="custName" placeholder="Enter customer name"><label>Customer ID (automatic)</label><input id="custIdPreview" value="Generated when sale is saved" readonly><label>Phone (optional)</label><input id="custPhone" placeholder="Phone number">';
+          document.getElementById('custName')?.addEventListener('input', event => {
+            const name = event.target.value.trim();
+            const found = db.customers.find(c => c.name.toLowerCase() === name.toLowerCase());
+            document.getElementById('custIdPreview').value = found ? found.id : (name ? nextCustomerId() : 'Generated when sale is saved');
+          });
+        }
+      }
     }
   };
 })();

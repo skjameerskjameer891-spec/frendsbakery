@@ -6,28 +6,13 @@ try{db=JSON.parse(localStorage.getItem('fb_sales_db_v2'))}catch(e){}
 function save(){localStorage.setItem('fb_sales_db_v2',JSON.stringify(db))}
 function dAgo(i){let x=new Date();x.setDate(x.getDate()-i);return x.toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'})}
 function seed(){
- db={business:{name:CONFIG.BUSINESS_NAME,type:'Bakery',address:'Kodavalur, Andhra Pradesh',phone:'',gstin:''},
+ db={business:{name:CONFIG.BUSINESS_NAME,type:'Bakery',address:'',phone:'',gstin:''},
  plans:[{name:'Basic',price:299,branches:1,users:2,feat:'1 business, daily/weekly/monthly reports, manual sales, basic products'},
         {name:'Business',price:399,branches:5,users:10,feat:'Multiple branches, all reports, CSV/Excel import, inventory, expenses, profit analytics'},
         {name:'Premium',price:599,branches:20,users:50,feat:'All Business + AI assistant, predictions, advanced analytics, alerts'}],
- branches:[{id:1,name:'Main Branch - Kodavalur'},{id:2,name:'Branch 2'}],
- staff:[{name:'Owner',role:'Business Owner',branch:'All'},{name:'Staff 1',role:'Staff',branch:'Main Branch - Kodavalur'}],
- products:[
-  {id:1,name:'Chocolate Cake 500g',sku:'CK001',cat:'Cakes',cost:220,price:399,stock:18,min:5,unit:'pc',tax:5,active:true},
-  {id:2,name:'Veg Puff',sku:'PF001',cat:'Snacks',cost:12,price:25,stock:120,min:30,unit:'pc',tax:5,active:true},
-  {id:3,name:'Milk Bread',sku:'BR001',cat:'Bread',cost:28,price:45,stock:40,min:10,unit:'pc',tax:0,active:true},
-  {id:4,name:'Butter Biscuits 250g',sku:'BS001',cat:'Biscuits',cost:55,price:99,stock:8,min:15,unit:'pack',tax:12,active:true},
-  {id:5,name:'Birthday Cake 1kg',sku:'CK002',cat:'Cakes',cost:420,price:749,stock:6,min:3,unit:'pc',tax:5,active:true}],
- customers:[{id:'FB-00001',name:'Walk-in Customer',phone:''},{id:'FB-00002',name:'Ramesh',phone:''},{id:'FB-00003',name:'Priya',phone:''}],
- sales:[],expenses:[
-  {id:1,date:dAgo(2),cat:'Electricity',amount:1800,branch:1,note:'Monthly bill'},
-  {id:2,date:dAgo(5),cat:'Raw Materials',amount:6500,branch:1,note:'Flour, sugar, butter'},
-  {id:3,date:dAgo(9),cat:'Rent',amount:8000,branch:1,note:'Shop rent'}],
- payments:[],stockMoves:[],audit:[],tickets:[{subject:'Welcome',msg:'Support tickets will appear here',status:'Open'}],license:{plan:'Trial / Demo',status:'Active'}};
- for(let i=0;i<60;i++){let p=db.products[i%5],qty=1+(i%4);
-  db.sales.push({id:i+1,inv:'FB-INV-'+String(i+1).padStart(4,'0'),date:dAgo(i%35),branch:(i%2)+1,
-   customer:db.customers[i%3].id,items:[{pid:p.id,name:p.name,qty,price:p.price,cost:p.cost}],
-   discount:i%9==0?30:0,tax:0,pay:['Cash','UPI','Card','UPI'][i%4],status:'Completed',staff:'Owner'});}
+ branches:[{id:1,name:'Main Branch'}],staff:[{name:'Owner',role:'Business Owner',branch:'All'}],
+ products:[],customers:[],sales:[],expenses:[],payments:[],stockMoves:[],audit:[],
+ tickets:[],license:{plan:'Trial / Demo',status:'Active'}};
  save();
 }
 if(!db||!db.products)seed();
