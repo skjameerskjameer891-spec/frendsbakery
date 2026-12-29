@@ -48,7 +48,7 @@ function scoped(list){let b=branchId();return b?list.filter(x=>x.branch==b):list
 function saleNet(s){return s.items.reduce((a,i)=>a+i.qty*i.price,0)-(+s.discount||0)+(+s.tax||0)}
 function totals(list){list=list.filter(s=>s.status=='Completed');let gross=0,disc=0,cogs=0,tax=0;
  list.forEach(s=>{s.items.forEach(i=>{gross+=i.qty*i.price;cogs+=i.qty*i.cost});disc+=+s.discount||0;tax+=+s.tax||0});
- let net=gross-disc+tax,exp=scoped(db.expenses).reduce((a,e)=>a+ +e.amount,0);
+ let net=gross-disc+tax,exp=scoped(db.expenses).filter(e=>!e.deleted).reduce((a,e)=>a+ +e.amount,0);
  return{gross,disc,tax,net,cogs,gp:net-tax-cogs,exp,np:net-tax-cogs-exp,orders:list.length}}
 function show(p){page=p;initNav();render();window.scrollTo(0,0)}
 function render(){let t=totals(scoped(db.sales)),tt=totals(scoped(db.sales).filter(s=>s.date==today()));
@@ -171,8 +171,7 @@ function render(){let t=totals(scoped(db.sales)),tt=totals(scoped(db.sales).filt
   <label>Phone</label><input id="bizp" value="${db.business.phone||''}">
   <label>GSTIN (optional)</label><input id="bizg" value="${db.business.gstin||''}">
   <button onclick="saveSettings()">Save Settings</button></div>
-  <div class="card"><h3>Danger Zone</h3><button class="ghost" onclick="backup()">Backup First (JSON)</button>
-  <button class="ghost" onclick="if(confirm('Delete ALL data and reset demo?')){localStorage.removeItem('fb_sales_db_v2');location.reload()}">Reset All Data</button></div>`}
+  <div class="card"><h3>Data Protection</h3><button class="ghost" onclick="backup()">Backup Database Data (JSON)</button><p class="muted">Data is preserved in browser storage and synchronized to Supabase. Reset actions are disabled to prevent accidental loss.</p></div>`}
  else if(page=='admin'){$('#app').innerHTML=`<h2>🛡️ Super Admin</h2>
   <div class="grid">${card('Businesses',1,db.business.name)}${card('Transactions',db.sales.length)}${card('Pending Payments',db.payments.filter(p=>p.status=='Pending Verification').length)}${card('Customers',db.customers.length)}</div>
   <div class="card"><h3>💳 Payment Verification (manual UPI check)</h3>
@@ -201,14 +200,14 @@ function addProduct(){let name=$('#pn').value.trim();if(!name)return toast('Ente
  db.products.push({id:Date.now(),name,sku:'SKU'+String(Date.now()).slice(-5),cat:$('#pcat').value||'General',cost:+$('#pc').value||0,price:+$('#pp').value||0,stock:+$('#ps').value||0,min:+$('#pmin').value||5,unit:'pc',tax:0,active:true});
  save();render();toast('Product added')}
 function editPrice(id){let p=db.products.find(x=>x.id==id);let v=prompt('New selling price for '+p.name,p.price);if(v!==null&&+v>=0){p.price=+v;save();render();toast('Price updated (old sales keep old price)')}}
-function delProduct(id){if(confirm('Archive/delete this product? Past sales stay safe.')){db.products=db.products.filter(x=>x.id!=id);save();render()}}
+function delProduct(id){if(confirm('Archive this product? Past sales stay safe.')){let p=db.products.find(x=>x.id==id);if(p)p.active=false;save();render();toast('Product archived; historical data preserved')}}
 function stock(id,n,reason){let p=db.products.find(x=>x.id==id);p.stock=Math.max(0,p.stock+n);
  db.stockMoves.push(today()+' • '+p.name+' '+(n>0?'+':'')+n+' ('+reason+')');save();render();toast(p.name+' stock: '+p.stock)}
 function addCustomer(){let name=$('#cn').value.trim();if(!name)return toast('Enter customer name');
  let id='FB-'+String(db.customers.length+1).padStart(5,'0');db.customers.push({id,name,phone:$('#cp').value});save();render();toast('✔ Customer created '+id)}
 function addExpense(){let amt=+$('#ea').value;if(!amt)return toast('Enter amount');
  db.expenses.push({id:Date.now(),date:today(),cat:$('#ec').value,amount:amt,branch:branchId()||1,note:$('#en').value});save();render();toast('Expense added')}
-function delExpense(id){db.expenses=db.expenses.filter(e=>e.id!=id);save();render()}
+function delExpense(id){let e=db.expenses.find(x=>x.id==id);if(e)e.deleted=true;save();render();toast('Expense archived; history preserved')}
 function addBranch(){let n=$('#bn').value.trim();if(!n)return toast('Enter branch name');
  db.branches.push({id:Date.now(),name:n});save();initNav();render();toast('Branch added')}
 function addStaff(){let n=$('#sn').value.trim();if(!n)return toast('Enter staff name');
