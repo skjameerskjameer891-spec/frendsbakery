@@ -1,0 +1,257 @@
+
+const $=s=>document.querySelector(s);
+const fmt=n=>'₹'+Number(n||0).toLocaleString('en-IN',{maximumFractionDigits:2});
+const today=()=>new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'});
+let page='home', db;
+try{db=JSON.parse(localStorage.getItem('fb_sales_db_v2'))}catch(e){}
+function save(){localStorage.setItem('fb_sales_db_v2',JSON.stringify(db))}
+function dAgo(i){let x=new Date();x.setDate(x.getDate()-i);return x.toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'})}
+function seed(){
+ db={business:{name:CONFIG.BUSINESS_NAME,type:'Bakery',address:'Kodavalur, Andhra Pradesh',phone:'',gstin:''},
+ plans:[{name:'Basic',price:299,branches:1,users:2,feat:'1 business, daily/weekly/monthly reports, manual sales, basic products'},
+        {name:'Business',price:399,branches:5,users:10,feat:'Multiple branches, all reports, CSV/Excel import, inventory, expenses, profit analytics'},
+        {name:'Premium',price:599,branches:20,users:50,feat:'All Business + AI assistant, predictions, advanced analytics, alerts'}],
+ branches:[{id:1,name:'Main Branch - Kodavalur'},{id:2,name:'Branch 2'}],
+ staff:[{name:'Owner',role:'Business Owner',branch:'All'},{name:'Staff 1',role:'Staff',branch:'Main Branch - Kodavalur'}],
+ products:[
+  {id:1,name:'Chocolate Cake 500g',sku:'CK001',cat:'Cakes',cost:220,price:399,stock:18,min:5,unit:'pc',tax:5,active:true},
+  {id:2,name:'Veg Puff',sku:'PF001',cat:'Snacks',cost:12,price:25,stock:120,min:30,unit:'pc',tax:5,active:true},
+  {id:3,name:'Milk Bread',sku:'BR001',cat:'Bread',cost:28,price:45,stock:40,min:10,unit:'pc',tax:0,active:true},
+  {id:4,name:'Butter Biscuits 250g',sku:'BS001',cat:'Biscuits',cost:55,price:99,stock:8,min:15,unit:'pack',tax:12,active:true},
+  {id:5,name:'Birthday Cake 1kg',sku:'CK002',cat:'Cakes',cost:420,price:749,stock:6,min:3,unit:'pc',tax:5,active:true}],
+ customers:[{id:'FB-00001',name:'Walk-in Customer',phone:''},{id:'FB-00002',name:'Ramesh',phone:''},{id:'FB-00003',name:'Priya',phone:''}],
+ sales:[],expenses:[
+  {id:1,date:dAgo(2),cat:'Electricity',amount:1800,branch:1,note:'Monthly bill'},
+  {id:2,date:dAgo(5),cat:'Raw Materials',amount:6500,branch:1,note:'Flour, sugar, butter'},
+  {id:3,date:dAgo(9),cat:'Rent',amount:8000,branch:1,note:'Shop rent'}],
+ payments:[],stockMoves:[],audit:[],tickets:[{subject:'Welcome',msg:'Support tickets will appear here',status:'Open'}],license:{plan:'Trial / Demo',status:'Active'}};
+ for(let i=0;i<60;i++){let p=db.products[i%5],qty=1+(i%4);
+  db.sales.push({id:i+1,inv:'FB-INV-'+String(i+1).padStart(4,'0'),date:dAgo(i%35),branch:(i%2)+1,
+   customer:db.customers[i%3].id,items:[{pid:p.id,name:p.name,qty,price:p.price,cost:p.cost}],
+   discount:i%9==0?30:0,tax:0,pay:['Cash','UPI','Card','UPI'][i%4],status:'Completed',staff:'Owner'});}
+ save();
+}
+if(!db||!db.products)seed();
+const PAGES=[['home','🏠 Home'],['dashboard','📊 Dashboard'],['add-sale','➕ Add Sale'],['sales','🧾 Sales'],['products','🎂 Products'],['inventory','📦 Inventory'],['customers','👥 Customers'],['expenses','💸 Expenses & P&L'],['reports','📈 Reports'],['import','📥 Import / Export'],['ai','🤖 AI Assistant'],['branches','🏪 Branches & Staff'],['license','💳 License & UPI'],['pricing','🏷️ Pricing'],['settings','⚙️ Settings'],['admin','🛡️ Super Admin']];
+function initNav(){$('#nav').innerHTML=PAGES.map(p=>`<button class="ghost ${page==p[0]?'active':''}" onclick="show('${p[0]}')">${p[1]}</button>`).join('');
+ $('#branchSel').innerHTML='<option value="0">All Branches</option>'+db.branches.map(b=>`<option value="${b.id}">${b.name}</option>`).join('');
+ $('#mode').textContent=CONFIG.SUPABASE_URL?'Mode: Supabase connected (config set)':'Mode: Local (browser saved)';}
+function toggleTheme(){document.body.classList.toggle('light')}
+function toast(m){let t=$('#toast');t.textContent=m;t.style.display='block';setTimeout(()=>t.style.display='none',2800)}
+function branchId(){return +($('#branchSel')?.value||0)}
+function scoped(list){let b=branchId();return b?list.filter(x=>x.branch==b):list}
+function saleNet(s){return s.items.reduce((a,i)=>a+i.qty*i.price,0)-(+s.discount||0)+(+s.tax||0)}
+function totals(list){list=list.filter(s=>s.status=='Completed');let gross=0,disc=0,cogs=0,tax=0;
+ list.forEach(s=>{s.items.forEach(i=>{gross+=i.qty*i.price;cogs+=i.qty*i.cost});disc+=+s.discount||0;tax+=+s.tax||0});
+ let net=gross-disc+tax,exp=scoped(db.expenses).reduce((a,e)=>a+ +e.amount,0);
+ return{gross,disc,tax,net,cogs,gp:net-tax-cogs,exp,np:net-tax-cogs-exp,orders:list.length}}
+function show(p){page=p;initNav();render();window.scrollTo(0,0)}
+function render(){let t=totals(scoped(db.sales)),tt=totals(scoped(db.sales).filter(s=>s.date==today()));
+ const card=(a,b,c='')=>`<div class="card"><div class="muted">${a}</div><div class="big">${b}</div><div class="muted">${c}</div></div>`;
+ if(page=='home'){$('#app').innerHTML=`<div class="hero"><h1>${db.business.name} Sales Analytics</h1>
+  <p>Multi-business sales, profit, inventory, customers, expenses and reports — for bakeries, restaurants, retail, grocery, clothing and small businesses in India.</p>
+  <button onclick="show('dashboard')">Open Dashboard</button> <button class="ghost" onclick="show('add-sale')">Add Today's Sale</button> <button class="ghost" onclick="show('pricing')">See Pricing ₹299+</button></div>
+  <div class="grid">${card('Today Sales',fmt(tt.net),tt.orders+' orders')}${card('Total Net Sales',fmt(t.net))}${card('Net Profit',fmt(t.np))}${card('Low Stock Items',db.products.filter(x=>x.stock<=x.min).length,'need restock')}</div>
+  <div class="card"><h3>Features</h3><p>✔ Daily / Weekly / Monthly / Yearly / Custom reports &nbsp; ✔ Multi-branch &nbsp; ✔ GST summary &nbsp; ✔ CSV import/export &nbsp; ✔ AI assistant & predictions &nbsp; ✔ Manual UPI license verification &nbsp; ✔ Customer loyalty tiers</p></div>`}
+ else if(page=='dashboard'){let days=[...Array(7)].map((_,i)=>dAgo(6-i));let vals=days.map(d=>totals(scoped(db.sales).filter(s=>s.date==d)).net);let mx=Math.max(...vals,1);
+  let yest=totals(scoped(db.sales).filter(s=>s.date==dAgo(1))).net;
+  $('#app').innerHTML=`<h2>📊 Dashboard Overview</h2><div class="grid">
+  ${card('Today Sales',fmt(tt.net),'Yesterday: '+fmt(yest))}${card('Total Net Sales',fmt(t.net),t.orders+' orders')}
+  ${card('Gross Profit',fmt(t.gp))}${card('Net Profit',fmt(t.np),(t.net?(t.np/t.net*100).toFixed(1):0)+'% margin')}
+  ${card('Expenses',fmt(t.exp))}${card('Discounts Given',fmt(t.disc))}${card('Customers',db.customers.length)}${card('Low Stock',db.products.filter(x=>x.stock<=x.min).length)}</div>
+  <div class="card"><h3>Last 7 Days Sales</h3><div class="chart">${vals.map((v,i)=>`<div style="height:${Math.max(4,v/mx*130)}px" title="${days[i]} ${fmt(v)}"><span>${days[i].slice(5)}</span></div>`).join('')}</div><br><p class="muted">${days.map((d,i)=>d.slice(5)+': '+fmt(vals[i])).join(' &nbsp;|&nbsp; ')}</p></div>
+  <div class="row"><div class="card"><h3>Payment Breakdown</h3>${['Cash','UPI','Card','Bank Transfer','Credit'].map(m=>`<p>${m}: <b>${fmt(totals(scoped(db.sales).filter(s=>s.pay==m)).net)}</b></p>`).join('')}</div>
+  <div class="card"><h3>⚠️ Stock Alerts</h3>${db.products.filter(x=>x.stock<=x.min).map(x=>`<p class="warn">${x.name} — only ${x.stock} ${x.unit} left</p>`).join('')||'<p class="ok">All stock OK</p>'}
+  <h3>🏆 Top Products</h3>${topProducts().slice(0,5).map(x=>`<p>${x[0]} — ${x[1]} sold</p>`).join('')}</div></div>`}
+ else if(page=='add-sale'){$('#app').innerHTML=`<h2>➕ Add Sale</h2><div class="card"><div class="row">
+  <div><label>Product</label><select id="pid">${db.products.filter(p=>p.active).map(p=>`<option value="${p.id}">${p.name} — ${fmt(p.price)} (Stock ${p.stock})</option>`).join('')}</select></div>
+  <div><label>Quantity</label><input id="qty" type="number" value="1" min="1"></div>
+  <div><label>Customer</label><select id="cust">${db.customers.map(c=>`<option value="${c.id}">${c.id} - ${c.name}</option>`).join('')}</select></div>
+  <div><label>Branch</label><select id="br">${db.branches.map(b=>`<option value="${b.id}">${b.name}</option>`).join('')}</select></div>
+  <div><label>Date</label><input id="sdate" type="date" value="${today()}"></div>
+  <div><label>Discount ₹</label><input id="disc" type="number" value="0" min="0"></div>
+  <div><label>Tax / GST ₹</label><input id="tax" type="number" value="0" min="0"></div>
+  <div><label>Payment Method</label><select id="pay"><option>Cash</option><option>UPI</option><option>Card</option><option>Bank Transfer</option><option>Credit</option></select></div></div>
+  <button onclick="addSale()">💾 Save Sale (stock auto-deduct)</button></div>
+  <div class="card"><h3>Quick tip</h3><p class="muted">For loyalty: ₹300–499 counts Silver only, ₹500–699 Gold only, ₹700+ Platinum only. A ₹749 cake alone makes Platinum progress.</p></div>`}
+ else if(page=='sales'){$('#app').innerHTML=`<h2>🧾 Sales Transactions</h2>
+  <div class="row"><input placeholder="🔍 Search invoice / customer / product" oninput="filterSales(this.value)">
+  <select onchange="filterSales('',this.value)"><option value="">All Payments</option><option>Cash</option><option>UPI</option><option>Card</option><option>Credit</option></select></div>
+  <div class="card"><table><tr><th>Invoice</th><th>Date</th><th>Product</th><th>Customer</th><th>Amount</th><th>Pay</th><th>Status</th><th>Action</th></tr>
+  <tbody id="st">${salesRows(scoped(db.sales))}</tbody></table></div>`}
+ else if(page=='products'){$('#app').innerHTML=`<h2>🎂 Products</h2><div class="card"><h3>Add Product</h3><div class="row">
+  <input id="pn" placeholder="Product name"><input id="pcat" placeholder="Category (Cakes/Bread...)">
+  <input id="pc" type="number" placeholder="Cost price ₹"><input id="pp" type="number" placeholder="Selling price ₹">
+  <input id="ps" type="number" placeholder="Opening stock"><input id="pmin" type="number" placeholder="Min stock alert" value="5"></div>
+  <button onclick="addProduct()">Add Product</button></div>
+  <div class="grid">${db.products.map(p=>{let sold=db.sales.filter(s=>s.status=='Completed').flatMap(s=>s.items).filter(i=>i.pid==p.id);let qty=sold.reduce((a,i)=>a+i.qty,0);let rev=sold.reduce((a,i)=>a+i.qty*i.price,0);
+   return `<div class="card"><b>${p.name}</b> <span class="badge">${p.sku}</span><p class="muted">${p.cat} • GST ${p.tax}%</p>
+   <p>Cost ${fmt(p.cost)} | Price <b>${fmt(p.price)}</b> | Margin ${fmt(p.price-p.cost)}</p>
+   <p>Stock: <b class="${p.stock<=p.min?'warn':''}">${p.stock} ${p.unit}</b> • Sold: ${qty} • Revenue: ${fmt(rev)}</p>
+   <button class="ghost" onclick="editPrice(${p.id})">Edit Price</button> <button class="ghost" onclick="delProduct(${p.id})">Archive/Delete</button></div>`}).join('')}</div>`}
+ else if(page=='inventory'){$('#app').innerHTML=`<h2>📦 Inventory</h2>
+  ${db.products.map(p=>`<div class="card"><b>${p.name}</b> — Stock <b>${p.stock}</b> / Min ${p.min}
+  <div class="bar"><i style="width:${Math.min(100,p.stock/Math.max(p.min*4,1)*100)}%"></i></div>
+  <button onclick="stock(${p.id},10,'Stock purchase')">+10 Purchase</button>
+  <button class="ghost" onclick="stock(${p.id},1,'Manual add')">+1</button>
+  <button class="ghost" onclick="stock(${p.id},-1,'Damage / Wastage')">-1 Damage</button></div>`).join('')}
+  <div class="card"><h3>Stock Movement Ledger</h3>${db.stockMoves.slice(-15).reverse().map(m=>`<p>${m}</p>`).join('')||'<p class="muted">No movements yet. Sales and stock changes appear here.</p>'}</div>`}
+ else if(page=='customers'){$('#app').innerHTML=`<h2>👥 Customers & Loyalty</h2>
+  <div class="card"><div class="row"><input id="cn" placeholder="Customer name"><input id="cp" placeholder="Phone (optional)"></div>
+  <button onclick="addCustomer()">Add Customer (auto FB-00001 ID)</button></div>
+  ${db.customers.map(c=>{let s=db.sales.filter(x=>x.customer==c.id&&x.status=='Completed');let tot=totals(s).net;
+   let sil=s.filter(x=>saleNet(x)>=300&&saleNet(x)<500).length,gold=s.filter(x=>saleNet(x)>=500&&saleNet(x)<700).length,plat=s.filter(x=>saleNet(x)>=700).length;
+   return `<div class="card"><b>${c.id} — ${c.name}</b> <span class="muted">${c.phone||''}</span>
+   <p>Total spent <b>${fmt(tot)}</b> • Visits ${s.length} • Avg bill ${fmt(s.length?tot/s.length:0)}</p>
+   <p>SILVER ELIGIBLE (${sil} bills of ₹300–499)</p><div class="bar"><i style="width:${Math.min(100,sil*20)}%"></i></div>
+   <p>GOLD ELIGIBLE (${gold} bills of ₹500–699)</p><div class="bar"><i style="width:${Math.min(100,gold*20)}%"></i></div>
+   <p>PLATINUM ELIGIBLE (${plat} bills of ₹700+)</p><div class="bar"><i style="width:${Math.min(100,plat*20)}%"></i></div></div>`}).join('')}`}
+ else if(page=='expenses'){$('#app').innerHTML=`<h2>💸 Expenses & Profit / Loss</h2>
+  <div class="card"><div class="row"><select id="ec"><option>Rent</option><option>Electricity</option><option>Salaries</option><option>Raw Materials</option><option>Transport</option><option>Maintenance</option><option>Marketing</option><option>Other</option></select>
+  <input id="ea" type="number" placeholder="Amount ₹"><input id="en" placeholder="Note"></div>
+  <button onclick="addExpense()">Add Expense</button></div>
+  <div class="card"><h3>Profit & Loss (all time, selected branch)</h3>
+  <p>Gross Sales: ${fmt(t.gross)}<br>Less Discounts: -${fmt(t.disc)}<br>Tax Collected: ${fmt(t.tax)}<br><b>Net Sales: ${fmt(t.net)}</b><br>
+  Cost of Goods Sold: -${fmt(t.cogs)}<br><b>Gross Profit: ${fmt(t.gp)}</b><br>Operating Expenses: -${fmt(t.exp)}<br>
+  <b>Net Profit: ${fmt(t.np)} (${t.net?(t.np/t.net*100).toFixed(1):0}% margin)</b></p>
+  <p class="muted">GST summary: tax collected ${fmt(t.tax)}. Internal report only, not official GST filing.</p></div>
+  ${scoped(db.expenses).slice().reverse().map(e=>`<div class="card">${e.date} • <b>${e.cat}</b> • ${fmt(e.amount)} <span class="muted">${e.note||''}</span>
+  <button class="ghost" onclick="delExpense(${e.id})">Delete</button></div>`).join('')}`}
+ else if(page=='reports'){let byDay={};scoped(db.sales).forEach(s=>{(byDay[s.date]=byDay[s.date]||[]).push(s)});
+  let byMonth={};scoped(db.sales).forEach(s=>{let m=s.date.slice(0,7);(byMonth[m]=byMonth[m]||[]).push(s)});
+  $('#app').innerHTML=`<h2>📈 Reports</h2>
+  <div class="card"><h3>Custom Date Range</h3><div class="row"><div><label>From</label><input type="date" id="from"></div>
+  <div><label>To</label><input type="date" id="to"></div></div>
+  <button onclick="customReport()">Generate Report</button> <button class="ghost" onclick="exportCSV()">⬇ Export CSV / Excel</button>
+  <div id="rep"></div></div>
+  <div class="row"><div class="card"><h3>Day-wise Sales</h3>${Object.keys(byDay).sort().reverse().slice(0,14).map(d=>{let x=totals(byDay[d]);return `<p>${d}: <b>${fmt(x.net)}</b> (${x.orders} orders, profit ${fmt(x.gp)})</p>`}).join('')}</div>
+  <div class="card"><h3>Month-wise Sales</h3>${Object.keys(byMonth).sort().reverse().map(m=>{let x=totals(byMonth[m]);return `<p>${m}: <b>${fmt(x.net)}</b> (${x.orders} orders, profit ${fmt(x.gp)})</p>`}).join('')}
+  <h3>Branch-wise</h3>${db.branches.map(b=>`<p>${b.name}: <b>${fmt(totals(db.sales.filter(s=>s.branch==b.id)).net)}</b></p>`).join('')}</div></div>`}
+ else if(page=='import'){$('#app').innerHTML=`<h2>📥 Import / Export</h2><div class="card">
+  <h3>Import Sales CSV</h3><p class="muted">Columns: date,product,qty,price,cost,payment,customer<br>
+  Excel users: Save As → CSV, then import here. Invalid rows are reported, never silently dropped.</p>
+  <button onclick="downloadTemplate()">⬇ Download Template</button><br><br>
+  <input type="file" accept=".csv" onchange="importCSV(event)"><div id="imp"></div></div>
+  <div class="card"><h3>Export</h3><button onclick="exportCSV()">⬇ Sales CSV / Excel</button>
+  <button class="ghost" onclick="exportProducts()">⬇ Products CSV</button>
+  <button class="ghost" onclick="backup()">⬇ Full Backup (JSON)</button></div>`}
+ else if(page=='ai'){$('#app').innerHTML=`<h2>🤖 AI Sales Assistant</h2><div class="card">
+  <p class="muted">Ask: sales today • profit this month • best product • highest profit product • best day • compare branches • biggest expense • restock • predict next month • suggestions</p>
+  <input id="q" placeholder="How much did I sell today?" onkeydown="if(event.key=='Enter')askAI()">
+  <button onclick="askAI()">Ask</button><div id="ans"></div></div>
+  <div class="card"><h3>💡 Recommendations (from your data)</h3>${recommendations().map(r=>`<p>• ${r}</p>`).join('')}</div>`}
+ else if(page=='branches'){$('#app').innerHTML=`<h2>🏪 Branches & Staff</h2>
+  <div class="card"><div class="row"><input id="bn" placeholder="New branch name"></div><button onclick="addBranch()">Add Branch</button>
+  ${db.branches.map(b=>`<p><b>${b.name}</b> — Sales ${fmt(totals(db.sales.filter(s=>s.branch==b.id)).net)}</p>`).join('')}</div>
+  <div class="card"><h3>Staff</h3><div class="row"><input id="sn" placeholder="Staff name">
+  <select id="sr"><option>Staff</option><option>Business Owner</option></select></div>
+  <button onclick="addStaff()">Add Staff</button>
+  ${db.staff.map(s=>`<p>${s.name} — <span class="badge">${s.role}</span> <span class="muted">${s.branch}</span></p>`).join('')}
+  <p class="muted">Note: real login roles/permissions activate with Supabase Auth + RLS (schema included). This local version is single-device.</p></div>`}
+ else if(page=='license'){$('#app').innerHTML=`<h2>💳 License & UPI Payment</h2>
+  <div class="card"><p>Current: <b>${db.license.plan}</b> — <span class="ok">${db.license.status}</span></p>
+  <p class="muted">One-time payment, not a recurring subscription. License activates only after admin manually verifies your UPI payment.</p></div>
+  <div class="grid">${db.plans.map(pl=>`<div class="card"><h3>${pl.name}</h3><div class="big">${fmt(pl.price)}</div><p class="muted">${pl.feat}</p>
+  <button onclick="selectPlan('${pl.name}',${pl.price})">Select ${pl.name}</button></div>`).join('')}</div>
+  <div class="card" id="paybox">Select a plan above. Pay to UPI ID: <b>${CONFIG.UPI_ID}</b> (change in js/config.js)</div>
+  <div class="card"><h3>My Payment Submissions</h3>${db.payments.map(p=>`<p>${p.date} • ${p.plan} ${fmt(p.amount)} • Ref ${p.ref} • <b>${p.status}</b></p>`).join('')||'<p class="muted">None yet</p>'}</div>`}
+ else if(page=='pricing'){$('#app').innerHTML=`<div class="hero"><h1>Simple One-Time Pricing</h1><p>No monthly subscription. Pay once, use your license.</p></div>
+  <div class="grid">${db.plans.map(pl=>`<div class="card"><h3>${pl.name}</h3><div class="big">${fmt(pl.price)}</div>
+  <p class="muted">One-time • Up to ${pl.branches} branch(es) • ${pl.users} users</p><p>${pl.feat}</p>
+  <button onclick="show('license')">Choose ${pl.name}</button></div>`).join('')}</div>`}
+ else if(page=='settings'){$('#app').innerHTML=`<h2>⚙️ Business Settings</h2><div class="card">
+  <label>Business Name</label><input id="bizn" value="${db.business.name}">
+  <label>Business Type</label><input id="bizt" value="${db.business.type}">
+  <label>Address</label><input id="biza" value="${db.business.address}">
+  <label>Phone</label><input id="bizp" value="${db.business.phone||''}">
+  <label>GSTIN (optional)</label><input id="bizg" value="${db.business.gstin||''}">
+  <button onclick="saveSettings()">Save Settings</button></div>
+  <div class="card"><h3>Danger Zone</h3><button class="ghost" onclick="backup()">Backup First (JSON)</button>
+  <button class="ghost" onclick="if(confirm('Delete ALL data and reset demo?')){localStorage.removeItem('fb_sales_db_v2');location.reload()}">Reset All Data</button></div>`}
+ else if(page=='admin'){$('#app').innerHTML=`<h2>🛡️ Super Admin</h2>
+  <div class="grid">${card('Businesses',1,db.business.name)}${card('Transactions',db.sales.length)}${card('Pending Payments',db.payments.filter(p=>p.status=='Pending Verification').length)}${card('Customers',db.customers.length)}</div>
+  <div class="card"><h3>💳 Payment Verification (manual UPI check)</h3>
+  ${db.payments.map((p,i)=>`<p>${p.date} • ${p.plan} ${fmt(p.amount)} • UPI Ref: <b>${p.ref}</b> • ${p.status}
+  ${p.status=='Pending Verification'?`<button onclick="verifyPay(${i},true)">✔ Approve & Activate</button> <button class="ghost" onclick="verifyPay(${i},false)">Reject</button>`:''}</p>`).join('')||'<p class="muted">No payment submissions yet. Submit one from License page.</p>'}</div>
+  <div class="card"><h3>🏷️ Edit Plan Prices</h3>${db.plans.map((pl,i)=>`<p>${pl.name} ₹ <input type="number" value="${pl.price}" style="width:130px;display:inline-block" onchange="db.plans[${i}].price=+this.value;save();toast('${pl.name} price updated')"></p>`).join('')}</div>
+  <div class="card"><h3>🎫 Support Tickets</h3>${db.tickets.map(tk=>`<p><b>${tk.subject}</b> — ${tk.msg} <span class="badge">${tk.status}</span></p>`).join('')}</div>
+  <div class="card"><h3>📜 Audit Log</h3>${db.audit.slice(-12).reverse().map(a=>`<p class="muted">${a}</p>`).join('')||'<p class="muted">Actions will be logged here.</p>'}</div>`}
+}
+function audit(m){db.audit.push(new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})+' — '+m)}
+function topProducts(){let m={};db.sales.filter(s=>s.status=='Completed').forEach(s=>s.items.forEach(i=>m[i.name]=(m[i.name]||0)+i.qty));return Object.entries(m).sort((a,b)=>b[1]-a[1])}
+function salesRows(list){return list.slice().reverse().map(s=>`<tr><td>${s.inv}</td><td>${s.date}</td><td>${s.items.map(i=>i.name+' x'+i.qty).join(', ')}</td><td>${s.customer}</td><td><b>${fmt(saleNet(s))}</b></td><td>${s.pay}</td><td>${s.status}</td>
+ <td>${s.status=='Completed'?`<button class="ghost" onclick="refund(${s.id})">Refund</button> <button class="ghost" onclick="receipt(${s.id})">Receipt</button>`:''}</td></tr>`).join('')||'<tr><td>No sales found</td></tr>'}
+function filterSales(q='',pay=''){let list=scoped(db.sales).filter(s=>(!q||(s.inv+s.customer+s.items.map(i=>i.name).join()).toLowerCase().includes(q.toLowerCase()))&&(!pay||s.pay==pay));$('#st').innerHTML=salesRows(list)}
+function addSale(){let p=db.products.find(x=>x.id==$('#pid').value),qty=+$('#qty').value;
+ if(!p||qty<1)return toast('Enter valid quantity');if(qty>p.stock)return toast('❌ Not enough stock. Only '+p.stock+' left');
+ p.stock-=qty;let inv='FB-INV-'+String(db.sales.length+1).padStart(4,'0');
+ db.sales.push({id:Date.now(),inv,date:$('#sdate').value||today(),branch:+$('#br').value,customer:$('#cust').value,
+  items:[{pid:p.id,name:p.name,qty,price:p.price,cost:p.cost}],discount:+$('#disc').value||0,tax:+$('#tax').value||0,pay:$('#pay').value,status:'Completed',staff:'Owner'});
+ db.stockMoves.push(today()+' • '+p.name+' -'+qty+' (Sale '+inv+')');audit('Sale '+inv+' '+fmt(qty*p.price));save();toast('✔ Sale saved '+inv);show('sales')}
+function refund(id){if(!confirm('Refund/cancel this sale? Stock will be restored.'))return;let s=db.sales.find(x=>x.id==id);
+ if(!s||s.status!='Completed')return;s.status='Refunded';s.items.forEach(i=>{let p=db.products.find(x=>x.id==i.pid);if(p)p.stock+=i.qty});
+ audit('Refund '+s.inv);save();render();toast('Refunded. Stock restored.')}
+function receipt(id){let s=db.sales.find(x=>x.id==id);alert(db.business.name+'\n'+s.inv+' • '+s.date+'\n'+s.items.map(i=>i.name+' x'+i.qty+' = '+fmt(i.qty*i.price)).join('\n')+'\nDiscount: -'+fmt(s.discount)+'\nTOTAL: '+fmt(saleNet(s))+' ('+s.pay+')\nThank you!')}
+function addProduct(){let name=$('#pn').value.trim();if(!name)return toast('Enter product name');
+ db.products.push({id:Date.now(),name,sku:'SKU'+String(Date.now()).slice(-5),cat:$('#pcat').value||'General',cost:+$('#pc').value||0,price:+$('#pp').value||0,stock:+$('#ps').value||0,min:+$('#pmin').value||5,unit:'pc',tax:0,active:true});
+ save();render();toast('Product added')}
+function editPrice(id){let p=db.products.find(x=>x.id==id);let v=prompt('New selling price for '+p.name,p.price);if(v!==null&&+v>=0){p.price=+v;save();render();toast('Price updated (old sales keep old price)')}}
+function delProduct(id){if(confirm('Archive/delete this product? Past sales stay safe.')){db.products=db.products.filter(x=>x.id!=id);save();render()}}
+function stock(id,n,reason){let p=db.products.find(x=>x.id==id);p.stock=Math.max(0,p.stock+n);
+ db.stockMoves.push(today()+' • '+p.name+' '+(n>0?'+':'')+n+' ('+reason+')');save();render();toast(p.name+' stock: '+p.stock)}
+function addCustomer(){let name=$('#cn').value.trim();if(!name)return toast('Enter customer name');
+ let id='FB-'+String(db.customers.length+1).padStart(5,'0');db.customers.push({id,name,phone:$('#cp').value});save();render();toast('✔ Customer created '+id)}
+function addExpense(){let amt=+$('#ea').value;if(!amt)return toast('Enter amount');
+ db.expenses.push({id:Date.now(),date:today(),cat:$('#ec').value,amount:amt,branch:branchId()||1,note:$('#en').value});save();render();toast('Expense added')}
+function delExpense(id){db.expenses=db.expenses.filter(e=>e.id!=id);save();render()}
+function addBranch(){let n=$('#bn').value.trim();if(!n)return toast('Enter branch name');
+ db.branches.push({id:Date.now(),name:n});save();initNav();render();toast('Branch added')}
+function addStaff(){let n=$('#sn').value.trim();if(!n)return toast('Enter staff name');
+ db.staff.push({name:n,role:$('#sr').value,branch:'Main'});save();render()}
+function customReport(){let f=$('#from').value,to=$('#to').value;
+ let list=scoped(db.sales).filter(s=>(!f||s.date>=f)&&(!to||s.date<=to));let x=totals(list);
+ $('#rep').innerHTML=`<div class="card"><p>Period: ${f||'Start'} → ${to||'Today'}<br>Orders: ${x.orders}<br>Gross: ${fmt(x.gross)} | Discounts: ${fmt(x.disc)}<br><b>Net Sales: ${fmt(x.net)}</b><br>COGS: ${fmt(x.cogs)} | <b>Gross Profit: ${fmt(x.gp)}</b></p></div>`}
+function download(c,n,type='text/csv'){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([c],{type}));a.download=n;a.click()}
+function exportCSV(){download('Invoice,Date,Branch,Customer,Product,Qty,Amount,Discount,Payment,Status\n'+
+ db.sales.map(s=>[s.inv,s.date,s.branch,s.customer,'"'+s.items.map(i=>i.name).join(';')+'"',s.items.reduce((a,i)=>a+i.qty,0),saleNet(s),s.discount,s.pay,s.status].join(',')).join('\n'),'friends-bakery-sales.csv');toast('Sales exported')}
+function exportProducts(){download('Name,SKU,Category,Cost,Price,Stock,MinStock\n'+db.products.map(p=>[p.name,p.sku,p.cat,p.cost,p.price,p.stock,p.min].join(',')).join('\n'),'products.csv')}
+function backup(){download(JSON.stringify(db,null,2),'friends-bakery-backup.json','application/json')}
+function downloadTemplate(){download('date,product,qty,price,cost,payment,customer\n'+today()+',Veg Puff,10,25,12,UPI,FB-00001\n'+today()+',Chocolate Cake 500g,1,399,220,Cash,FB-00002','sales-import-template.csv')}
+function importCSV(e){let f=e.target.files[0];if(!f)return;f.text().then(txt=>{
+ let lines=txt.trim().split(/\r?\n/).slice(1),ok=0,errs=[];
+ lines.forEach((l,i)=>{let c=l.split(',').map(x=>x.trim());
+  if(c.length<7||isNaN(+c[2])||isNaN(+c[3])){errs.push('Row '+(i+2)+': invalid data');return}
+  let inv='IMP-'+Date.now()+'-'+i;if(db.sales.some(s=>s.inv==inv)){errs.push('Row '+(i+2)+': duplicate');return}
+  db.sales.push({id:Date.now()+i,inv,date:c[0],branch:1,customer:c[6],items:[{pid:0,name:c[1],qty:+c[2],price:+c[3],cost:+c[4]||0}],discount:0,tax:0,pay:c[5],status:'Completed'});ok++});
+ audit('CSV import: '+ok+' rows');save();
+ $('#imp').innerHTML=`<div class="card"><p class="ok">✔ Imported ${ok} rows</p>${errs.length?'<p class="bad">'+errs.join('<br>')+'</p>':'<p>No errors</p>'}</div>`})}
+function recommendations(){let r=[],low=db.products.filter(p=>p.stock<=p.min);
+ if(low.length)r.push('Restock soon: '+low.map(p=>p.name+' ('+p.stock+' left)').join(', ')+'.');
+ let top=topProducts()[0];if(top)r.push(top[0]+' is your best seller ('+top[1]+' sold). Keep extra stock for weekends.');
+ let t=totals(db.sales);if(t.net&&t.exp/t.net>0.35)r.push('Expenses are '+(t.exp/t.net*100).toFixed(0)+'% of sales — check rent/raw material costs.');
+ let upi=totals(db.sales.filter(s=>s.pay=='UPI')).net;if(t.net)r.push('UPI is '+(upi/t.net*100).toFixed(0)+'% of sales. Keep UPI QR visible at counter.');
+ if(!r.length)r.push('Add more sales data to get sharper recommendations.');return r}
+function askAI(){let q=$('#q').value.toLowerCase(),t=totals(db.sales),ans='';
+ let month=today().slice(0,7),mt=totals(db.sales.filter(s=>s.date.startsWith(month)));
+ if(q.includes('today'))ans='Today sales: <b>'+fmt(totals(db.sales.filter(s=>s.date==today())).net)+'</b>';
+ else if(q.includes('profit'))ans='This month gross profit: <b>'+fmt(mt.gp)+'</b> • All-time net profit: <b>'+fmt(t.np)+'</b>';
+ else if(q.includes('best')||q.includes('most')||q.includes('sell')){let b=topProducts()[0];ans='Best selling product: <b>'+b[0]+'</b> ('+b[1]+' units)'}
+ else if(q.includes('restock')||q.includes('stock'))ans='Restock needed: <b>'+(db.products.filter(p=>p.stock<=p.min).map(p=>p.name).join(', ')||'Nothing — all stock OK')+'</b>';
+ else if(q.includes('predict')||q.includes('next month')){let days=new Set(db.sales.map(s=>s.date)).size||1;ans='Next month estimate: <b>'+fmt(t.net/days*30)+'</b> (average of '+days+' selling days × 30). Estimate only, not guaranteed.'}
+ else if(q.includes('branch'))ans=db.branches.map(b=>b.name+': <b>'+fmt(totals(db.sales.filter(s=>s.branch==b.id)).net)+'</b>').join('<br>');
+ else if(q.includes('expense')){let m={};db.expenses.forEach(e=>m[e.cat]=(m[e.cat]||0)+ +e.amount);let b=Object.entries(m).sort((a,b)=>b[1]-a[1])[0];ans='Biggest expense: <b>'+b[0]+' '+fmt(b[1])+'</b>'}
+ else if(q.includes('suggest')||q.includes('increase'))ans=recommendations().join('<br>• ');
+ else if(q.includes('best day')||q.includes('highest')){let m={};db.sales.forEach(s=>m[s.date]=(m[s.date]||0)+saleNet(s));let b=Object.entries(m).sort((a,b)=>b[1]-a[1])[0];ans='Highest sales day: <b>'+b[0]+' — '+fmt(b[1])+'</b>'}
+ else ans='Total net sales <b>'+fmt(t.net)+'</b>, orders '+t.orders+', net profit <b>'+fmt(t.np)+'</b>. Try asking: "sales today", "best product", "predict next month".';
+ $('#ans').innerHTML='<div class="card">'+ans+'</div>'}
+function selectPlan(name,amt){$('#paybox').innerHTML=`<h3>${name} — ${fmt(amt)} one-time</h3>
+ <p>Step 1: Pay <b>${fmt(amt)}</b> to UPI ID <b>${CONFIG.UPI_ID}</b> from any UPI app.<br>
+ Step 2: Enter your UPI transaction reference below.<br>Step 3: Admin verifies manually, then license activates.</p>
+ <input id="ref" placeholder="UPI Transaction Reference / UTR number">
+ <button onclick="submitPay('${name}',${amt})">Submit for Verification</button>`}
+function submitPay(plan,amount){let ref=$('#ref').value.trim();if(!ref)return toast('Enter UPI reference number');
+ db.payments.push({date:today(),plan,amount,ref,status:'Pending Verification'});audit('Payment submitted '+plan+' ref '+ref);save();render();toast('✔ Submitted. Waiting for admin verification.')}
+function verifyPay(i,ok){db.payments[i].status=ok?'Approved':'Rejected';
+ if(ok)db.license={plan:db.payments[i].plan,status:'Active'};audit('Payment '+(ok?'approved':'rejected')+' '+db.payments[i].ref);save();render();toast(ok?'License activated ✔':'Payment rejected')}
+function saveSettings(){db.business={name:$('#bizn').value,type:$('#bizt').value,address:$('#biza').value,phone:$('#bizp').value,gstin:$('#bizg').value};save();toast('Settings saved ✔')}
+initNav();render();
