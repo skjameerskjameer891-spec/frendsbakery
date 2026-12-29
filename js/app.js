@@ -181,9 +181,24 @@ function refund(id){if(!confirm('Refund/cancel this sale? Stock will be restored
  if(!s||s.status!='Completed')return;s.status='Refunded';s.items.forEach(i=>{let p=db.products.find(x=>x.id==i.pid);if(p)p.stock+=i.qty});
  audit('Refund '+s.inv);save();render();toast('Refunded. Stock restored.')}
 function receipt(id){let s=db.sales.find(x=>x.id==id);if(!s)return;let w=window.open('','_blank','width=420,height=700');if(!w)return toast('Allow popups to print receipts');let lines=s.items.map(i=>'<tr><td>'+escapeHtml(i.name)+' × '+i.qty+'</td><td style="text-align:right">'+fmt(i.qty*i.price)+'</td></tr>').join('');w.document.write('<html><head><title>Receipt '+s.inv+'</title><style>body{font-family:Arial;max-width:360px;margin:auto;padding:16px}h2,.muted{text-align:center}table{width:100%;border-collapse:collapse}td{padding:7px 2px;border-bottom:1px dashed #bbb}.total{font-size:18px;font-weight:bold}@media print{button{display:none}}</style></head><body><h2>'+escapeHtml(db.business.name)+'</h2><p class="muted">'+escapeHtml(db.business.address||'')+'<br>'+escapeHtml(db.business.phone||'')+'</p><p><b>'+s.inv+'</b><br>'+s.date+'<br>Payment: '+escapeHtml(s.pay)+'</p><table>'+lines+'<tr><td>Discount</td><td style="text-align:right">-'+fmt(s.discount)+'</td></tr><tr><td>Tax</td><td style="text-align:right">'+fmt(s.tax)+'</td></tr><tr><td class="total">TOTAL</td><td class="total" style="text-align:right">'+fmt(saleNet(s))+'</td></tr></table><p class="muted">Thank you for your purchase!</p><button onclick="window.print()">Print Receipt</button></body></html>');w.document.close()}
-function addProduct(){let name=$('#pn').value.trim();if(!name)return toast('Enter product name');
- db.products.push({id:Date.now(),name,sku:'SKU'+String(Date.now()).slice(-5),cat:$('#pcat').value||'General',cost:+$('#pc').value||0,price:+$('#pp').value||0,stock:+$('#ps').value||0,min:+$('#pmin').value||5,unit:'pc',tax:0,active:true});
- save();render();toast('Product added')}
+function addProduct(){const name=$('#pn')?.value.trim();
+ const cat=$('#pcat')?.value.trim()||'General';
+ const cost=Number($('#pc')?.value||0);
+ const price=Number($('#pp')?.value||0);
+ const stock=Number($('#ps')?.value||0);
+ const min=Number($('#pmin')?.value||5);
+ if(!name)return toast('Enter product name');
+ if(!Number.isFinite(cost)||cost<0)return toast('Enter a valid cost price');
+ if(!Number.isFinite(price)||price<0)return toast('Enter a valid selling price');
+ if(!Number.isFinite(stock)||stock<0)return toast('Enter valid opening stock');
+ if(!Number.isFinite(min)||min<0)return toast('Enter valid minimum stock');
+ if(db.products.some(p=>p.name.toLowerCase()===name.toLowerCase()))return toast('A product with this name already exists');
+ const id=Date.now();
+ db.products.push({id,name,sku:'SKU'+String(id).slice(-7),cat,cost,price,stock,min,unit:'pc',tax:0,active:true});
+ db.stockMoves.push(today()+' • '+name+' +'+stock+' (Opening stock)');
+ audit('Product added '+name);
+ save();render();toast('Product added — visible in sales and reports');
+}
 function editPrice(id){let p=db.products.find(x=>x.id==id);let v=prompt('New selling price for '+p.name,p.price);if(v!==null&&+v>=0){p.price=+v;save();render();toast('Price updated (old sales keep old price)')}}
 function delProduct(id){if(confirm('Archive this product? Past sales stay safe.')){let p=db.products.find(x=>x.id==id);if(p)p.active=false;save();render();toast('Product archived; historical data preserved')}}
 function stock(id,n,reason){let p=db.products.find(x=>x.id==id);p.stock=Math.max(0,p.stock+n);
