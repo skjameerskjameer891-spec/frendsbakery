@@ -7,7 +7,7 @@
         <div id="scrollProgress" class="scroll-progress" aria-hidden="true"></div>
         <section class="front-hero reveal-hero" aria-label="Friends Bakery">
           <div class="hero-media parallax-media">
-            <img src="images/friends-bakery-hero.jpg" alt="Chocolate cake and fresh bakery items" width="1600" height="900" fetchpriority="high">
+            <img src="images/bakery-celebration.jpg?v=645e09f" alt="Fresh chocolate celebration cake" width="1600" height="900" loading="lazy">
           </div>
           <div class="hero-shade"></div>
           <div class="hero-copy">
@@ -33,7 +33,7 @@
 
         <section class="experience-section reveal-section">
           <div class="experience-image reveal reveal-left parallax-media">
-            <img src="images/friends-bakery-hero.jpg" alt="Fresh chocolate cake presentation" loading="lazy">
+            <img src="images/friends-bakery-hero.jpg?v=645e09f" alt="Chocolate cake and fresh bakery items" width="1600" height="900" fetchpriority="high">
           </div>
           <div class="experience-copy reveal reveal-right">
             <p class="section-kicker">Crafted daily</p>
@@ -49,7 +49,7 @@
             <p>Good ingredients, thoughtful preparation and reliable service for family moments, celebrations and everyday cravings.</p>
           </div>
           <div class="quality-image reveal reveal-right parallax-media">
-            <img src="images/friends-bakery-hero.jpg" alt="Bakery favourites and warm presentation" loading="lazy">
+            <img src="images/bakery-fresh.jpg?v=645e09f" alt="Fresh chocolate bakery cake" width="1600" height="900" loading="lazy">
           </div>
         </section>
 
