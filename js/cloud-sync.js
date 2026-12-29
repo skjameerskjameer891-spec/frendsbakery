@@ -30,6 +30,10 @@
     clean.branches = uniqueBy(clean.branches, ['id', 'name']);
     clean.staff = uniqueBy(clean.staff, ['name', 'role', 'branch']);
     clean.payments = uniqueBy(clean.payments, ['ref', 'date', 'plan']);
+    clean.deletedProductIds = [...new Set(clean.deletedProductIds || [])].map(String);
+    clean.deletedCustomerIds = [...new Set(clean.deletedCustomerIds || [])].map(String);
+    clean.deletedSaleIds = [...new Set(clean.deletedSaleIds || [])].map(String);
+    clean.deletedExpenseIds = [...new Set(clean.deletedExpenseIds || [])].map(String);
     clean.stockMoves = [...new Set(clean.stockMoves || [])];
     clean.audit = [...new Set(clean.audit || [])];
     return clean;
@@ -48,23 +52,32 @@
   const mergeData = (local, cloud) => {
     const a = cleanData(local) || {};
     const b = cleanData(cloud) || {};
-    return cleanData({
+    const deletedProductIds = [...new Set([...(b.deletedProductIds || []), ...(a.deletedProductIds || [])])].map(String);
+    const deletedCustomerIds = [...new Set([...(b.deletedCustomerIds || []), ...(a.deletedCustomerIds || [])])].map(String);
+    const deletedSaleIds = [...new Set([...(b.deletedSaleIds || []), ...(a.deletedSaleIds || [])])].map(String);
+    const deletedExpenseIds = [...new Set([...(b.deletedExpenseIds || []), ...(a.deletedExpenseIds || [])])].map(String);
+    const merged = cleanData({
       ...b,
       ...a,
       business: { ...(b.business || {}), ...(a.business || {}) },
       plans: mergeArrays(b.plans, a.plans, ['name']),
       branches: mergeArrays(b.branches, a.branches, ['id', 'name']),
       staff: mergeArrays(b.staff, a.staff, ['name', 'role', 'branch']),
-      products: mergeArrays(b.products, a.products, ['id', 'sku', 'name']),
-      customers: mergeArrays(b.customers, a.customers, ['id', 'phone', 'name']),
-      sales: mergeArrays(b.sales, a.sales, ['inv', 'idempotency_key', 'id']),
-      expenses: mergeArrays(b.expenses, a.expenses, ['id']),
+      products: mergeArrays(b.products, a.products, ['id', 'sku', 'name']).filter(p => !deletedProductIds.includes(String(p.id))),
+      customers: mergeArrays(b.customers, a.customers, ['id', 'phone', 'name']).filter(c => !deletedCustomerIds.includes(String(c.id))),
+      sales: mergeArrays(b.sales, a.sales, ['inv', 'idempotency_key', 'id']).filter(s => !deletedSaleIds.includes(String(s.id))),
+      expenses: mergeArrays(b.expenses, a.expenses, ['id']).filter(e => !deletedExpenseIds.includes(String(e.id))),
       payments: mergeArrays(b.payments, a.payments, ['ref', 'date', 'plan']),
       stockMoves: [...new Set([...(b.stockMoves || []), ...(a.stockMoves || [])])],
       audit: [...new Set([...(b.audit || []), ...(a.audit || [])])],
       tickets: mergeArrays(b.tickets, a.tickets, ['subject', 'msg']),
-      license: { ...(b.license || {}), ...(a.license || {}) }
+      license: { ...(b.license || {}), ...(a.license || {}) },
+      deletedProductIds,
+      deletedCustomerIds,
+      deletedSaleIds,
+      deletedExpenseIds
     });
+    return merged;
   };
 
   async function readCloud() {
@@ -123,6 +136,20 @@
   window.addEventListener('beforeunload', () => {
     try { writeCloud(); } catch (_) {}
   });
+
+  window.__fbCloudSync = async function () {
+    try {
+      const cloud = await readCloud();
+      if (cloud && typeof db !== 'undefined') {
+        db = mergeData(db, cloud);
+        localStorage.setItem('fb_sales_db_v2', JSON.stringify(db));
+        if (typeof render === 'function') render();
+      }
+      await writeCloud();
+    } catch (_) {}
+  };
+
+  setInterval(() => window.__fbCloudSync?.(), 10000);
 
   connect();
 })();

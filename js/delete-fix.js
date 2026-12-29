@@ -6,6 +6,7 @@
 
     db.products = db.products.filter(p => String(p.id) !== String(id));
     db.stockMoves = (db.stockMoves || []).filter(m => !String(m).includes(product.name));
+    db.deletedProductIds = [...new Set([...(db.deletedProductIds || []), String(product.id)])];
     db.audit.push(new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) + ' — Product deleted ' + product.name);
     save();
     render();

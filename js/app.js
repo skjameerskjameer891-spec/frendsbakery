@@ -11,7 +11,7 @@ function seed(){
         {name:'Business',price:399,branches:5,users:10,feat:'Multiple branches, all reports, CSV/Excel import, inventory, expenses, profit analytics'},
         {name:'Premium',price:599,branches:20,users:50,feat:'All Business + AI assistant, predictions, advanced analytics, alerts'}],
  branches:[{id:1,name:'Main Branch'}],staff:[{name:'Owner',role:'Business Owner',branch:'All'}],
- products:[],customers:[],sales:[],expenses:[],payments:[],stockMoves:[],audit:[],
+ products:[],customers:[],sales:[],expenses:[],payments:[],stockMoves:[],audit:[],deletedProductIds:[],deletedCustomerIds:[],deletedSaleIds:[],deletedExpenseIds:[],
  tickets:[],license:{plan:'Trial / Demo',status:'Active'}};
  save();
 }
