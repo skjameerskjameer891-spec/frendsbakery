@@ -2,6 +2,8 @@ const $=s=>document.querySelector(s);
 const fmt=n=>'₹'+Number(n||0).toLocaleString('en-IN',{maximumFractionDigits:2});
 const today=()=>new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'});
 let page='home', db;
+window.__fbHadSavedDb=Boolean(localStorage.getItem('fb_sales_db_v2'));
+window.__fbHadPendingSave=localStorage.getItem('fb_cloud_save_pending')==='1';
 try{db=JSON.parse(localStorage.getItem('fb_sales_db_v2'))}catch(e){}
 function save(){localStorage.setItem('fb_sales_db_v2',JSON.stringify(db))}
 function dAgo(i){let x=new Date();x.setDate(x.getDate()-i);return x.toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'})}

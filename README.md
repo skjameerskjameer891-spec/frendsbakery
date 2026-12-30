@@ -30,15 +30,31 @@ from the `main` branch. The public site is:
 https://skjameerskjameer891-spec.github.io/frendsbakery/
 
 ## Data saving and branches
-The current Supabase shared mode stores the app data in one shared `app_state`
-record. Open **Branches & Staff**, enter a saved branch name, and choose
-**Open branch** on another device. New branch names and records are saved with
-the shared data; the header shows the cloud save status and last save time.
+Before the record-level migration, Supabase stores the app data in one shared
+`app_state` record. After migration, records sync individually through
+`app_data_records`. Open **Branches & Staff**, enter a saved branch name, and
+choose **Open branch** on another device. The header shows cloud save status
+and the last save time.
 
 This branch-name-only mode is public, not authentication: anyone who knows the
 branch name can access the shared data. Use Supabase Auth and row-level
 security before storing private customer or business data. Never expose a
 Supabase service-role key in website files.
+
+## Record-level storage migration
+The updated sync client uses one Supabase `app_data_records` row per saved
+record, with tombstones for explicit deletion, instead of replacing the whole
+business JSON document on every save. The client falls back to the legacy
+`app_state` sync until this migration has been applied:
+
+1. Deploy the updated site and reload it on each device.
+2. In Supabase, open **SQL Editor** and run
+   [`supabase/record_storage_migration.sql`](./supabase/record_storage_migration.sql).
+3. Reload the website; record-level sync becomes active automatically.
+
+This improves record-level synchronization but does not increase the Supabase
+plan's storage quota. Database records have no expiry configured. Check the
+Supabase dashboard for actual usage and plan limits.
 
 Branches can be renamed without changing their IDs. Permanent deletion requires
 confirmation and removes the branch's sales, expenses, and assigned staff; keep
