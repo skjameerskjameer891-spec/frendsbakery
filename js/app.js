@@ -67,13 +67,11 @@ function render(){let t=totals(scoped(db.sales)),tt=totals(scoped(db.sales).filt
   <button onclick="addSale()">💾 Save Sale (stock auto-deduct)</button></div>
   <div class="card"><h3>Quick tip</h3><p class="muted">For loyalty: ₹300–499 counts Silver only, ₹500–699 Gold only, ₹700+ Platinum only. A ₹749 cake alone makes Platinum progress.</p></div>`}
  else if(page=='sales'){$('#app').innerHTML=`<h2>🧾 Sales Transactions</h2>
-  <div class="card"><h3>Delete Customer & Sales Data</h3>
-  <p class="muted">Permanently removes the selected customer and all linked sales across branches. Product stock will not be changed.</p>
-  <div class="row"><select id="salesCustomerDeleteId"><option value="">Select customer</option>
-  ${db.customers.map(c=>`<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)} — ${salesForCustomer(c).length} linked sales</option>`).join('')}</select>
-  <button class="ghost" type="button" onclick="deleteCustomerData(document.getElementById('salesCustomerDeleteId').value)">Delete Customer & Sales</button></div></div>
-  <div class="row"><input placeholder="🔍 Search invoice / customer / product" oninput="filterSales(this.value)">
-  <select onchange="filterSales('',this.value)"><option value="">All Payments</option><option>Cash</option><option>UPI</option><option>Card</option><option>Credit</option></select></div>
+  <div class="row"><input id="salesSearch" placeholder="🔍 Search invoice / customer / product" oninput="filterSales()">
+  <select id="salesCustomer" aria-label="Filter by customer" onchange="filterSales()"><option value="">All Customers</option>
+  ${db.customers.filter(c=>scoped(salesForCustomer(c)).length>0).map(c=>`<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)} — ${escapeHtml(c.id)}</option>`).join('')}</select>
+  <select id="salesPayment" aria-label="Filter by payment" onchange="filterSales()"><option value="">All Payments</option><option>Cash</option><option>UPI</option><option>Card</option><option>Credit</option></select></div>
+  <div id="selectedCustomerInfo"></div>
   <div class="card"><table><tr><th>Invoice</th><th>Date</th><th>Product</th><th>Customer</th><th>Amount</th><th>Pay</th><th>Status</th><th>Action</th></tr>
   <tbody id="st">${salesRows(scoped(db.sales))}</tbody></table></div>`}
  else if(page=='products'){$('#app').innerHTML=`<h2>🎂 Products</h2><div class="card"><h3>Add Product</h3><div class="row">
@@ -176,9 +174,10 @@ function render(){let t=totals(scoped(db.sales)),tt=totals(scoped(db.sales).filt
 function audit(m){db.audit.push(new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})+' — '+m)}
 function topProducts(){let m={};db.sales.filter(s=>s.status=='Completed').forEach(s=>s.items.forEach(i=>m[i.name]=(m[i.name]||0)+i.qty));return Object.entries(m).sort((a,b)=>b[1]-a[1])}
 function salesForCustomer(customer){let name=String(customer.name||'').trim().toLocaleLowerCase(),uniqueName=db.customers.filter(item=>String(item.name||'').trim().toLocaleLowerCase()===name).length===1;return db.sales.filter(s=>String(s.customer)===String(customer.id)||(uniqueName&&String(s.customer||'').trim().toLocaleLowerCase()===name))}
-function salesRows(list){return list.slice().reverse().map(s=>`<tr><td>${s.inv}</td><td>${s.date}</td><td>${s.items.map(i=>i.name+' x'+i.qty).join(', ')}</td><td>${s.customer}</td><td><b>${fmt(saleNet(s))}</b></td><td>${s.pay}</td><td>${s.status}</td>
- <td>${s.status=='Completed'?`<button class="ghost" onclick="refund(${s.id})">Refund</button> <button class="ghost" onclick="receipt(${s.id})">Receipt</button>`:''}</td></tr>`).join('')||'<tr><td>No sales found</td></tr>'}
-function filterSales(q='',pay=''){let list=scoped(db.sales).filter(s=>(!q||(s.inv+s.customer+s.items.map(i=>i.name).join()).toLowerCase().includes(q.toLowerCase()))&&(!pay||s.pay==pay));$('#st').innerHTML=salesRows(list)}
+function customerForSale(sale){if(!sale||!sale.customer||String(sale.customer)==='Walk-in')return null;let byId=db.customers.find(customer=>String(customer.id)===String(sale.customer));if(byId)return byId;let name=String(sale.customer).trim().toLocaleLowerCase(),matches=db.customers.filter(customer=>String(customer.name||'').trim().toLocaleLowerCase()===name);return matches.length===1?matches[0]:null}
+function salesRows(list){return list.slice().reverse().map(s=>{let customer=customerForSale(s),actions=s.status=='Completed'?`<button class="ghost" onclick="refund(${s.id})">Refund</button> <button class="ghost" onclick="receipt(${s.id})">Receipt</button>`:'',deleteButton=customer?`<button class="ghost" type="button" data-delete-customer-id="${escapeHtml(customer.id)}" title="Delete this customer and all linked sales">Delete Customer</button>`:'';return `<tr><td>${s.inv}</td><td>${s.date}</td><td>${s.items.map(i=>i.name+' x'+i.qty).join(', ')}</td><td>${s.customer}</td><td><b>${fmt(saleNet(s))}</b></td><td>${s.pay}</td><td>${s.status}</td>
+ <td>${actions}${actions&&deleteButton?' ':''}${deleteButton}</td></tr>`}).join('')||'<tr><td>No sales found</td></tr>'}
+function filterSales(){let q=($('#salesSearch')?.value||'').trim().toLowerCase(),pay=$('#salesPayment')?.value||'',customer=db.customers.find(c=>String(c.id)===String($('#salesCustomer')?.value||'')),linkedSales=customer?scoped(salesForCustomer(customer)):[];let info=$('#selectedCustomerInfo');if(info)info.innerHTML=customer?`<div class="card"><b>${escapeHtml(customer.name)}</b> <span class="badge">${escapeHtml(customer.id)}</span><p class="muted">${customer.phone?'Phone: '+escapeHtml(customer.phone):'No phone on file'} · ${linkedSales.length} linked sales</p></div>`:'';let list=scoped(db.sales).filter(s=>{let saleCustomer=customerForSale(s);return(!q||(s.inv+s.customer+s.items.map(i=>i.name).join()).toLowerCase().includes(q))&&(!pay||s.pay==pay)&&(!customer||(saleCustomer&&String(saleCustomer.id)===String(customer.id)))});$('#st').innerHTML=salesRows(list)}
 function addSale(){let p=db.products.find(x=>x.id==$('#pid').value),qty=+$('#qty').value;
  if(!p||qty<1)return toast('Enter valid quantity');if(qty>p.stock)return toast('❌ Not enough stock. Only '+p.stock+' left');
  p.stock-=qty;let inv='FB-INV-'+String(db.sales.length+1).padStart(4,'0');

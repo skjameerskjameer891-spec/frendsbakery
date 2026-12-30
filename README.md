@@ -61,6 +61,9 @@ confirmation and removes the branch's sales, expenses, and assigned staff; keep
 at least one branch. Branch creation and rename timestamps are shown in the
 branch list when available.
 
-On the **Sales Transactions** page, choose a customer and confirm to permanently
-remove that customer and their linked sales across branches. Product stock is
-not adjusted by this deletion.
+On the **Sales Transactions** page, the customer filter lists only customers
+with linked sales; selecting one shows their saved details and filters their
+invoices. Use **Delete Customer** in a linked sale's Action column and confirm
+to permanently remove that customer and all linked sales across branches.
+Product stock is not adjusted by this deletion. Invoice/customer/product search
+and payment filters remain available.

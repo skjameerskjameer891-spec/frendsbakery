@@ -209,4 +209,9 @@
     window.render();
     window.scrollTo(0, 0);
   };
+
+  document.addEventListener('click', event => {
+    const button = event.target instanceof Element ? event.target.closest('[data-delete-customer-id]') : null;
+    if (button) window.deleteCustomerData(button.dataset.deleteCustomerId);
+  });
 })();
