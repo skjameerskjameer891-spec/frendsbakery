@@ -39,3 +39,8 @@ This branch-name-only mode is public, not authentication: anyone who knows the
 branch name can access the shared data. Use Supabase Auth and row-level
 security before storing private customer or business data. Never expose a
 Supabase service-role key in website files.
+
+Branches can be renamed without changing their IDs. Permanent deletion requires
+confirmation and removes the branch's sales, expenses, and assigned staff; keep
+at least one branch. Branch creation and rename timestamps are shown in the
+branch list when available.

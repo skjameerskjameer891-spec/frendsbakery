@@ -5,6 +5,57 @@
     return String(value || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase();
   }
 
+  function editBranch(id) {
+    const branch = (db.branches || []).find(item => String(item.id) === String(id));
+    if (!branch) return;
+
+    const oldName = branch.name;
+    const newName = window.prompt('Modify branch name', oldName);
+    if (newName === null) return;
+
+    const trimmedName = newName.trim().replace(/\s+/g, ' ');
+    if (!trimmedName) return toast('Branch name cannot be empty');
+    if (trimmedName.length > 80) return toast('Branch name must be 80 characters or fewer');
+    if (normalizeName(oldName) === normalizeName(trimmedName) && oldName === trimmedName) return;
+    if (db.branches.some(item => String(item.id) !== String(id) && normalizeName(item.name) === normalizeName(trimmedName))) {
+      return toast('Branch already exists');
+    }
+
+    branch.name = trimmedName;
+    branch.updatedAt = new Date().toISOString();
+    (db.staff || []).forEach(staff => {
+      if (normalizeName(staff.branch) === normalizeName(oldName)) staff.branch = trimmedName;
+    });
+    audit('Branch renamed ' + oldName + ' to ' + trimmedName);
+    save();
+    initNav();
+    render();
+    toast('Branch name updated and synced across devices');
+  }
+
+  function deleteBranch(id) {
+    const branch = (db.branches || []).find(item => String(item.id) === String(id));
+    if (!branch) return;
+    if (db.branches.length <= 1) return toast('Keep at least one branch');
+
+    const sales = (db.sales || []).filter(sale => String(sale.branch) === String(id));
+    const expenses = (db.expenses || []).filter(expense => String(expense.branch) === String(id));
+    const message = `Permanently delete "${branch.name}", its ${sales.length} sales, and ${expenses.length} expenses? This cannot be undone.`;
+    if (!window.confirm(message)) return;
+
+    db.branches = db.branches.filter(item => String(item.id) !== String(id));
+    db.sales = (db.sales || []).filter(sale => String(sale.branch) !== String(id));
+    db.expenses = (db.expenses || []).filter(expense => String(expense.branch) !== String(id));
+    db.staff = (db.staff || []).filter(staff => normalizeName(staff.branch) !== normalizeName(branch.name));
+    audit('Branch permanently deleted ' + branch.name + ' (' + sales.length + ' sales, ' + expenses.length + ' expenses)');
+
+    if (localStorage.getItem(activeBranchKey) === String(id)) localStorage.setItem(activeBranchKey, '0');
+    save();
+    initNav();
+    render();
+    toast('Branch and its sales and expenses permanently deleted');
+  }
+
   function refreshBranchOptions(preferredId) {
     const select = document.getElementById('branchSel');
     if (!select || typeof db === 'undefined') return;
@@ -65,6 +116,45 @@
     else app.appendChild(form);
   }
 
+  function addBranchControls() {
+    const app = document.getElementById('app');
+    const listCard = [...(app?.querySelectorAll('.card') || [])].find(card => card.querySelector('#bn'));
+    if (!listCard) return;
+
+    (db.branches || []).forEach(branch => {
+      const row = [...listCard.querySelectorAll('p')].find(item => item.querySelector('b')?.textContent === branch.name);
+      if (!row || row.querySelector('.branch-actions')) return;
+
+      [['createdAt', 'Added'], ['updatedAt', 'Updated']].forEach(([key, label]) => {
+        if (!branch[key]) return;
+        const date = new Date(branch[key]);
+        if (Number.isNaN(date.getTime())) return;
+        const timestamp = document.createElement('span');
+        timestamp.className = 'muted branch-created-at';
+        timestamp.textContent = ' · ' + label + ' ' + date.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' });
+        row.appendChild(timestamp);
+      });
+
+      const actions = document.createElement('span');
+      actions.className = 'branch-actions';
+
+      const modifyButton = document.createElement('button');
+      modifyButton.type = 'button';
+      modifyButton.className = 'ghost';
+      modifyButton.textContent = 'Modify';
+      modifyButton.addEventListener('click', () => editBranch(branch.id));
+
+      const deleteButton = document.createElement('button');
+      deleteButton.type = 'button';
+      deleteButton.className = 'ghost';
+      deleteButton.textContent = 'Delete';
+      deleteButton.addEventListener('click', () => deleteBranch(branch.id));
+
+      actions.append(modifyButton, deleteButton);
+      row.appendChild(actions);
+    });
+  }
+
   const originalRender = window.render;
   if (typeof originalRender !== 'function') return;
 
@@ -77,6 +167,7 @@
     const result = originalRender.apply(this, args);
     if (typeof page !== 'undefined' && page === 'branches') {
       addBranchAccessForm();
+      addBranchControls();
       const input = document.getElementById('branch-access-name');
       if (input) input.value = lookupName;
     }
@@ -86,5 +177,7 @@
   document.getElementById('branchSel')?.addEventListener('change', event => {
     localStorage.setItem(activeBranchKey, event.target.value);
   });
+  window.modifyBranch = editBranch;
+  window.deleteBranch = deleteBranch;
   refreshBranchOptions();
 })();

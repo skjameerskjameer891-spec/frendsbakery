@@ -18,7 +18,7 @@ function seed(){
 if(!db||!db.products)seed();
 const PAGES=[['home','🏠 Home'],['dashboard','📊 Dashboard'],['add-sale','➕ Add Sale'],['sales','🧾 Sales'],['products','🎂 Products'],['inventory','📦 Inventory'],['customers','👥 Customers'],['expenses','💸 Expenses & P&L'],['reports','📈 Reports'],['import','📥 Import / Export'],['ai','🤖 AI Assistant'],['branches','🏪 Branches & Staff'],['pricing','🏷️ Pricing'],['settings','⚙️ Settings'],['admin','🛡️ Super Admin']];
 function initNav(){$('#nav').innerHTML=PAGES.map(p=>`<button class="ghost ${page==p[0]?'active':''}" onclick="show('${p[0]}')">${p[1]}</button>`).join('');
- $('#branchSel').innerHTML='<option value="0">All Branches</option>'+db.branches.map(b=>`<option value="${b.id}">${b.name}</option>`).join('');
+ $('#branchSel').innerHTML='<option value="0">All Branches</option>'+db.branches.map(b=>`<option value="${escapeHtml(b.id)}">${escapeHtml(b.name)}</option>`).join('');
  $('#mode').textContent=CONFIG.SUPABASE_URL?'Mode: Supabase connected (config set)':'Mode: Local (browser saved)';}
 function toggleTheme(){
  document.body.classList.toggle('light');
@@ -57,7 +57,7 @@ function render(){let t=totals(scoped(db.sales)),tt=totals(scoped(db.sales).filt
   <div><label>Product</label><select id="pid">${db.products.filter(p=>p.active).map(p=>`<option value="${p.id}">${p.name} — ${fmt(p.price)} (Stock ${p.stock})</option>`).join('')}</select></div>
   <div><label>Quantity</label><input id="qty" type="number" value="1" min="1"></div>
   <div><label>Customer</label><select id="cust">${db.customers.map(c=>`<option value="${c.id}">${c.id} - ${c.name}</option>`).join('')}</select></div>
-  <div><label>Branch</label><select id="br">${db.branches.map(b=>`<option value="${b.id}">${b.name}</option>`).join('')}</select></div>
+  <div><label>Branch</label><select id="br">${db.branches.map(b=>`<option value="${escapeHtml(b.id)}">${escapeHtml(b.name)}</option>`).join('')}</select></div>
   <div><label>Date</label><input id="sdate" type="date" value="${today()}"></div>
   <div><label>Discount ₹</label><input id="disc" type="number" value="0" min="0"></div>
   <div><label>Tax / GST ₹</label><input id="tax" type="number" value="0" min="0"></div>
@@ -116,7 +116,7 @@ function render(){let t=totals(scoped(db.sales)),tt=totals(scoped(db.sales).filt
   <div id="rep"></div></div>
   <div class="row"><div class="card"><h3>Day-wise Sales</h3>${Object.keys(byDay).sort().reverse().slice(0,14).map(d=>{let x=totals(byDay[d]);return `<p>${d}: <b>${fmt(x.net)}</b> (${x.orders} orders, profit ${fmt(x.gp)})</p>`}).join('')}</div>
   <div class="card"><h3>Month-wise Sales</h3>${Object.keys(byMonth).sort().reverse().map(m=>{let x=totals(byMonth[m]);return `<p>${m}: <b>${fmt(x.net)}</b> (${x.orders} orders, profit ${fmt(x.gp)})</p>`}).join('')}
-  <h3>Branch-wise</h3>${db.branches.map(b=>`<p>${b.name}: <b>${fmt(totals(db.sales.filter(s=>s.branch==b.id)).net)}</b></p>`).join('')}</div></div>`}
+  <h3>Branch-wise</h3>${db.branches.map(b=>`<p>${escapeHtml(b.name)}: <b>${fmt(totals(db.sales.filter(s=>s.branch==b.id)).net)}</b></p>`).join('')}</div></div>`}
  else if(page=='import'){$('#app').innerHTML=`<h2>📥 Import / Export</h2><div class="card">
   <h3>Import Sales CSV</h3><p class="muted">Columns: date,product,qty,price,cost,payment,customer<br>
   Excel users: Save As → CSV, then import here. Invalid rows are reported, never silently dropped.</p>
@@ -132,7 +132,7 @@ function render(){let t=totals(scoped(db.sales)),tt=totals(scoped(db.sales).filt
   <div class="card"><h3>💡 Recommendations (from your data)</h3>${recommendations().map(r=>`<p>• ${r}</p>`).join('')}</div>`}
  else if(page=='branches'){$('#app').innerHTML=`<h2>🏪 Branches & Staff</h2>
   <div class="card"><div class="row"><input id="bn" placeholder="New branch name"></div><button onclick="addBranch()">Add Branch</button>
-  ${db.branches.map(b=>`<p><b>${b.name}</b> — Sales ${fmt(totals(db.sales.filter(s=>s.branch==b.id)).net)}</p>`).join('')}</div>
+  ${db.branches.map(b=>`<p><b>${escapeHtml(b.name)}</b> — Sales ${fmt(totals(db.sales.filter(s=>s.branch==b.id)).net)}</p>`).join('')}</div>
   <div class="card"><h3>Staff</h3><div class="row"><input id="sn" placeholder="Staff name">
   <select id="sr"><option>Staff</option><option>Business Owner</option></select></div>
   <button onclick="addStaff()">Add Staff</button>
@@ -209,10 +209,13 @@ function addExpense(){let amt=+$('#ea').value;if(!amt)return toast('Enter amount
  db.expenses.push({id:Date.now(),date:today(),cat:$('#ec').value,amount:amt,branch:branchId()||1,note:$('#en').value});save();render();toast('Expense added')}
 function delExpense(id){let e=db.expenses.find(x=>x.id==id);if(e)e.deleted=true;save();render();toast('Expense archived; history preserved')}
 function addBranch(){let n=$('#bn').value.trim();if(!n)return toast('Enter branch name');
+ n=n.replace(/\s+/g,' ');if(n.length>80)return toast('Branch name must be 80 characters or fewer');
  if(db.branches.some(b=>b.name.trim().toLowerCase()===n.toLowerCase()))return toast('Branch already exists');
  db.branches.push({id:Date.now(),name:n,createdAt:new Date().toISOString()});audit('Branch added '+n);save();initNav();render();toast('Branch added and synced across devices')}
 function addStaff(){let n=$('#sn').value.trim();if(!n)return toast('Enter staff name');
- db.staff.push({name:n,role:$('#sr').value,branch:'Main'});save();render()}
+ const branch=db.branches.find(item=>String(item.id)===String(branchId()));
+ const staffBranch=branch?.name||'All';
+ db.staff.push({name:n,role:$('#sr').value,branch:staffBranch,createdAt:new Date().toISOString()});audit('Staff added '+n+' to '+staffBranch);save();render();toast('Staff added and synced across devices')}
 function customReport(){let f=$('#from').value,to=$('#to').value;
  let list=scoped(db.sales).filter(s=>(!f||s.date>=f)&&(!to||s.date<=to));let x=totals(list);
  $('#rep').innerHTML=`<div class="card"><p>Period: ${f||'Start'} → ${to||'Today'}<br>Orders: ${x.orders}<br>Gross: ${fmt(x.gross)} | Discounts: ${fmt(x.disc)}<br><b>Net Sales: ${fmt(x.net)}</b><br>COGS: ${fmt(x.cogs)} | <b>Gross Profit: ${fmt(x.gp)}</b></p></div>`}
@@ -243,7 +246,7 @@ function askAI(){let q=$('#q').value.toLowerCase(),t=totals(db.sales),ans='';
  else if(q.includes('best')||q.includes('most')||q.includes('sell')){let b=topProducts()[0];ans='Best selling product: <b>'+b[0]+'</b> ('+b[1]+' units)'}
  else if(q.includes('restock')||q.includes('stock'))ans='Restock needed: <b>'+(db.products.filter(p=>p.stock<=p.min).map(p=>p.name).join(', ')||'Nothing — all stock OK')+'</b>';
  else if(q.includes('predict')||q.includes('next month')){let days=new Set(db.sales.map(s=>s.date)).size||1;ans='Next month estimate: <b>'+fmt(t.net/days*30)+'</b> (average of '+days+' selling days × 30). Estimate only, not guaranteed.'}
- else if(q.includes('branch'))ans=db.branches.map(b=>b.name+': <b>'+fmt(totals(db.sales.filter(s=>s.branch==b.id)).net)+'</b>').join('<br>');
+ else if(q.includes('branch'))ans=db.branches.map(b=>escapeHtml(b.name)+': <b>'+fmt(totals(db.sales.filter(s=>s.branch==b.id)).net)+'</b>').join('<br>');
  else if(q.includes('expense')){let m={};db.expenses.forEach(e=>m[e.cat]=(m[e.cat]||0)+ +e.amount);let b=Object.entries(m).sort((a,b)=>b[1]-a[1])[0];ans='Biggest expense: <b>'+b[0]+' '+fmt(b[1])+'</b>'}
  else if(q.includes('suggest')||q.includes('increase'))ans=recommendations().join('<br>• ');
  else if(q.includes('best day')||q.includes('highest')){let m={};db.sales.forEach(s=>m[s.date]=(m[s.date]||0)+saleNet(s));let b=Object.entries(m).sort((a,b)=>b[1]-a[1])[0];ans='Highest sales day: <b>'+b[0]+' — '+fmt(b[1])+'</b>'}
