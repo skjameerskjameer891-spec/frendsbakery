@@ -8,13 +8,21 @@
  <title>Friends Bakery Sales Analytics</title>
  <link rel="manifest" href="manifest.webmanifest">
  <link rel="stylesheet" href="css/style.css">
- <link rel="stylesheet" href="css/front.css?v=branch-actions-v1">
+ <link rel="stylesheet" href="css/front.css?v=premium-responsive-v2">
 </head>
 <body>
 <a class="skip-link" href="#app">Skip to main content</a>
 <header class="topbar">
  <button id="menuBtn" class="menu-btn" type="button" aria-label="Open menu" aria-controls="drawer" aria-expanded="false">☰</button>
- <div class="brand"><span class="brand-gold">Friends Bakery</span> <span>Sales Analytics</span></div>
+ <div class="brand"><span class="brand-gold">Friends Bakery</span><span class="brand-subtitle">Sales Analytics</span></div>
+ <nav class="desktop-nav" aria-label="Primary navigation">
+  <button type="button" onclick="show('home')" aria-label="Home">Home</button>
+  <button type="button" onclick="show('dashboard')">Dashboard</button>
+  <button type="button" onclick="show('sales')">Sales</button>
+  <button type="button" onclick="show('products')">Products</button>
+  <button type="button" onclick="show('inventory')">Inventory</button>
+  <button type="button" onclick="show('reports')">Reports</button>
+ </nav>
  <div class="head-btns">
   <label class="sr-only" for="branchSel">Branch</label>
   <select id="branchSel" aria-label="Select branch" onchange="localStorage.setItem('fb_active_branch_id',this.value);render()"></select>
