@@ -2,6 +2,8 @@
 -- Deploy the updated website and reload it on every device before running this
 -- once in the Supabase SQL Editor. The legacy row is cleared after backfill.
 
+begin;
+
 create table if not exists public.app_data_records (
   state_key text not null,
   collection text not null,
@@ -129,3 +131,5 @@ on conflict (state_key, collection, record_key) do nothing;
 update public.app_state
 set payload = '{}'::jsonb, updated_at = now()
 where state_key = 'friends-bakery-live';
+
+commit;
