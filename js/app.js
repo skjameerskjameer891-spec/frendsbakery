@@ -67,6 +67,11 @@ function render(){let t=totals(scoped(db.sales)),tt=totals(scoped(db.sales).filt
   <button onclick="addSale()">💾 Save Sale (stock auto-deduct)</button></div>
   <div class="card"><h3>Quick tip</h3><p class="muted">For loyalty: ₹300–499 counts Silver only, ₹500–699 Gold only, ₹700+ Platinum only. A ₹749 cake alone makes Platinum progress.</p></div>`}
  else if(page=='sales'){$('#app').innerHTML=`<h2>🧾 Sales Transactions</h2>
+  <div class="card"><h3>Delete Customer & Sales Data</h3>
+  <p class="muted">Permanently removes the selected customer and all linked sales across branches. Product stock will not be changed.</p>
+  <div class="row"><select id="salesCustomerDeleteId"><option value="">Select customer</option>
+  ${db.customers.map(c=>`<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)} — ${salesForCustomer(c).length} linked sales</option>`).join('')}</select>
+  <button class="ghost" type="button" onclick="deleteCustomerData(document.getElementById('salesCustomerDeleteId').value)">Delete Customer & Sales</button></div></div>
   <div class="row"><input placeholder="🔍 Search invoice / customer / product" oninput="filterSales(this.value)">
   <select onchange="filterSales('',this.value)"><option value="">All Payments</option><option>Cash</option><option>UPI</option><option>Card</option><option>Credit</option></select></div>
   <div class="card"><table><tr><th>Invoice</th><th>Date</th><th>Product</th><th>Customer</th><th>Amount</th><th>Pay</th><th>Status</th><th>Action</th></tr>
@@ -170,6 +175,7 @@ function render(){let t=totals(scoped(db.sales)),tt=totals(scoped(db.sales).filt
 }
 function audit(m){db.audit.push(new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})+' — '+m)}
 function topProducts(){let m={};db.sales.filter(s=>s.status=='Completed').forEach(s=>s.items.forEach(i=>m[i.name]=(m[i.name]||0)+i.qty));return Object.entries(m).sort((a,b)=>b[1]-a[1])}
+function salesForCustomer(customer){let name=String(customer.name||'').trim().toLocaleLowerCase(),uniqueName=db.customers.filter(item=>String(item.name||'').trim().toLocaleLowerCase()===name).length===1;return db.sales.filter(s=>String(s.customer)===String(customer.id)||(uniqueName&&String(s.customer||'').trim().toLocaleLowerCase()===name))}
 function salesRows(list){return list.slice().reverse().map(s=>`<tr><td>${s.inv}</td><td>${s.date}</td><td>${s.items.map(i=>i.name+' x'+i.qty).join(', ')}</td><td>${s.customer}</td><td><b>${fmt(saleNet(s))}</b></td><td>${s.pay}</td><td>${s.status}</td>
  <td>${s.status=='Completed'?`<button class="ghost" onclick="refund(${s.id})">Refund</button> <button class="ghost" onclick="receipt(${s.id})">Receipt</button>`:''}</td></tr>`).join('')||'<tr><td>No sales found</td></tr>'}
 function filterSales(q='',pay=''){let list=scoped(db.sales).filter(s=>(!q||(s.inv+s.customer+s.items.map(i=>i.name).join()).toLowerCase().includes(q.toLowerCase()))&&(!pay||s.pay==pay));$('#st').innerHTML=salesRows(list)}

@@ -78,6 +78,28 @@
     save(); render(); toast('Customer created ' + id);
   };
 
+  window.deleteCustomerData = function (customerId) {
+    const customer = db.customers.find(item => String(item.id) === String(customerId));
+    if (!customer) return toast('Select a customer to delete');
+
+    const linkedSales = salesForCustomer(customer);
+    if (!confirm(`Permanently delete customer "${customer.name}" and ${linkedSales.length} linked sales from all branches? This cannot be undone. Product stock will not be changed.`)) return;
+
+    const saleIds = linkedSales.filter(sale => sale.id !== undefined && sale.id !== null).map(sale => String(sale.id));
+    const saleSet = new Set(linkedSales);
+    db.customers = db.customers.filter(item => String(item.id) !== String(customer.id));
+    db.sales = db.sales.filter(sale => !saleSet.has(sale));
+    db.deletedCustomerIds = [...new Set([...(db.deletedCustomerIds || []).map(String), String(customer.id)])];
+    db.deletedSaleIds = [...new Set([...(db.deletedSaleIds || []).map(String), ...saleIds])];
+
+    const auditMarkers = ['Customer added ' + customer.id, 'Customer ' + customer.id];
+    db.audit = (db.audit || []).filter(entry => !auditMarkers.some(marker => String(entry).includes(marker)));
+    audit('Customer data deleted; linked sales removed: ' + linkedSales.length);
+    save();
+    render();
+    toast('Customer data and linked sales deleted');
+  };
+
   window.addSale = function () {
     const productId = document.getElementById('pid')?.value;
     const product = db.products.find(p => String(p.id) === String(productId) && p.active);
