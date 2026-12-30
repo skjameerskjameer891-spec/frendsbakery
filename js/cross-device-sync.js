@@ -15,8 +15,33 @@
   let writeRevision = 0;
   let lastAppliedVersion = null;
 
+  function setSyncStatus(message, state) {
+    const status = document.getElementById('syncStatus');
+    if (!status) return;
+    status.textContent = message;
+    status.dataset.state = state;
+    status.title = message;
+  }
+
+  function formatTimestamp(value) {
+    const date = new Date(value);
+    return Number.isNaN(date.getTime())
+      ? 'time unavailable'
+      : date.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' });
+  }
+
+  async function fetchWithTimeout(url, options) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 12000);
+    try {
+      return await fetch(url, { ...options, signal: controller.signal });
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
   async function readSharedData() {
-    const response = await fetch(restUrl + '?state_key=eq.friends-bakery-live&select=payload,updated_at', { headers, cache: 'no-store' });
+    const response = await fetchWithTimeout(restUrl + '?state_key=eq.friends-bakery-live&select=payload,updated_at', { headers, cache: 'no-store' });
     if (!response.ok) throw new Error('Shared data request failed: ' + response.status);
     const rows = await response.json();
     const row = rows[0];
@@ -27,16 +52,22 @@
     if (typeof db === 'undefined' || writeInProgress) return;
     writeInProgress = true;
     const revision = writeRevision;
+    setSyncStatus('Saving to cloud…', 'pending');
     try {
-      const response = await fetch(restUrl, {
+      const updatedAt = new Date().toISOString();
+      const response = await fetchWithTimeout(restUrl, {
         method: 'POST',
         headers: { ...headers, Prefer: 'resolution=merge-duplicates,return=minimal' },
-        body: JSON.stringify([{ state_key: 'friends-bakery-live', payload: db, updated_at: new Date().toISOString() }])
+        body: JSON.stringify([{ state_key: 'friends-bakery-live', payload: db, updated_at: updatedAt }])
       });
       if (!response.ok) throw new Error('Shared data save failed: ' + response.status);
-      if (revision === writeRevision) localWritePending = false;
+      if (revision === writeRevision) {
+        localWritePending = false;
+        setSyncStatus('Cloud saved · ' + formatTimestamp(updatedAt), 'online');
+      }
     } catch (error) {
       console.error('Cross-device save failed.', error);
+      setSyncStatus('Cloud save failed · retrying', 'offline');
     } finally {
       writeInProgress = false;
     }
@@ -52,16 +83,20 @@
         const shared = await readSharedData();
         if (shared) {
           const version = shared.updatedAt || JSON.stringify(shared.payload);
+          setSyncStatus('Cloud saved · ' + formatTimestamp(shared.updatedAt), 'online');
           if (version !== lastAppliedVersion && !hasUnsubmittedChanges && !localWritePending) {
             lastAppliedVersion = version;
             db = shared.payload;
             localStorage.setItem('fb_sales_db_v2', JSON.stringify(db));
             if (typeof render === 'function') render();
           }
+        } else {
+          setSyncStatus('Cloud ready · no shared data yet', 'online');
         }
       }
     } catch (error) {
       console.error('Cross-device sync failed.', error);
+      setSyncStatus('Cloud unavailable · local data is kept', 'offline');
     } finally {
       syncing = false;
     }
@@ -73,15 +108,16 @@
     hasUnsubmittedChanges = false;
     localWritePending = true;
     writeRevision++;
+    setSyncStatus('Saving to cloud…', 'pending');
     clearTimeout(window.__crossDeviceTimer);
     window.__crossDeviceTimer = setTimeout(writeSharedData, 300);
   };
 
   document.addEventListener('input', event => {
-    if (event.target?.closest?.('#app')) hasUnsubmittedChanges = true;
+    if (event.target?.closest?.('#app') && !event.target.closest('#branch-access-form')) hasUnsubmittedChanges = true;
   }, true);
   document.addEventListener('change', event => {
-    if (event.target?.closest?.('#app')) hasUnsubmittedChanges = true;
+    if (event.target?.closest?.('#app') && !event.target.closest('#branch-access-form')) hasUnsubmittedChanges = true;
   }, true);
 
   const originalShow = window.show;

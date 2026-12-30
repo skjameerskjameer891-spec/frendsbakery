@@ -137,7 +137,7 @@ function render(){let t=totals(scoped(db.sales)),tt=totals(scoped(db.sales).filt
   <select id="sr"><option>Staff</option><option>Business Owner</option></select></div>
   <button onclick="addStaff()">Add Staff</button>
   ${db.staff.map(s=>`<p>${s.name} — <span class="badge">${s.role}</span> <span class="muted">${s.branch}</span></p>`).join('')}
-  <p class="muted">Note: real login roles/permissions activate with Supabase Auth + RLS (schema included). This local version is single-device.</p></div>`}
+  <p class="muted">This shared branch demo syncs across devices. Branch names are not passwords; use Supabase Auth + RLS to restrict access.</p></div>`}
  else if(page=='license'){$('#app').innerHTML=`<h2>💳 License & UPI Payment</h2>
   <div class="card"><p>Current: <b>${db.license.plan}</b> — <span class="ok">${db.license.status}</span></p>
   <p class="muted">One-time payment, not a recurring subscription. License activates only after admin manually verifies your UPI payment.</p></div>
@@ -209,7 +209,8 @@ function addExpense(){let amt=+$('#ea').value;if(!amt)return toast('Enter amount
  db.expenses.push({id:Date.now(),date:today(),cat:$('#ec').value,amount:amt,branch:branchId()||1,note:$('#en').value});save();render();toast('Expense added')}
 function delExpense(id){let e=db.expenses.find(x=>x.id==id);if(e)e.deleted=true;save();render();toast('Expense archived; history preserved')}
 function addBranch(){let n=$('#bn').value.trim();if(!n)return toast('Enter branch name');
- db.branches.push({id:Date.now(),name:n});save();initNav();render();toast('Branch added')}
+ if(db.branches.some(b=>b.name.trim().toLowerCase()===n.toLowerCase()))return toast('Branch already exists');
+ db.branches.push({id:Date.now(),name:n,createdAt:new Date().toISOString()});audit('Branch added '+n);save();initNav();render();toast('Branch added and synced across devices')}
 function addStaff(){let n=$('#sn').value.trim();if(!n)return toast('Enter staff name');
  db.staff.push({name:n,role:$('#sr').value,branch:'Main'});save();render()}
 function customReport(){let f=$('#from').value,to=$('#to').value;

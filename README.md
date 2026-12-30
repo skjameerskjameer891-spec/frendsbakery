@@ -29,8 +29,13 @@ The repository uses `.github/workflows/static.yml` to deploy the repository root
 from the `main` branch. The public site is:
 https://skjameerskjameer891-spec.github.io/frendsbakery/
 
-## Data saving
-Local mode stores data in browser localStorage on one device. For multi-device,
-real customer accounts and secure staff roles, configure Supabase using
-`js/config.js` and the SQL in `supabase/schema.sql`. Never expose a Supabase
-service-role key in website files.
+## Data saving and branches
+The current Supabase shared mode stores the app data in one shared `app_state`
+record. Open **Branches & Staff**, enter a saved branch name, and choose
+**Open branch** on another device. New branch names and records are saved with
+the shared data; the header shows the cloud save status and last save time.
+
+This branch-name-only mode is public, not authentication: anyone who knows the
+branch name can access the shared data. Use Supabase Auth and row-level
+security before storing private customer or business data. Never expose a
+Supabase service-role key in website files.
