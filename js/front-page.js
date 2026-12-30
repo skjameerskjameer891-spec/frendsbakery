@@ -5,26 +5,21 @@
     if (typeof page !== 'undefined' && page === 'home') {
       document.getElementById('app').innerHTML = `
         <div id="scrollProgress" class="scroll-progress" aria-hidden="true"></div>
-        <section class="front-hero" aria-label="Friends Bakery">
+        <section class="front-hero reveal-hero" aria-label="Friends Bakery">
+          <div class="hero-media parallax-media">
+            <img src="images/bakery-celebration.jpg?v=645e09f" alt="Fresh chocolate celebration cake" width="1600" height="900" loading="lazy">
+          </div>
+          <div class="hero-shade"></div>
           <div class="hero-copy">
             <p class="hero-kicker hero-sequence">Premium bakery</p>
             <h1 class="hero-sequence">Friends <span>Bakery</span></h1>
             <h2 class="hero-sequence">Sales Analytics</h2>
             <div class="hero-divider hero-sequence"></div>
             <p class="hero-tagline hero-sequence">Fresh • Tasty • Trusted</p>
-            <button class="hero-dashboard gold-glow" type="button" onclick="show('dashboard')">View Dashboard</button>
-            <div class="hero-highlights" aria-label="Our bakery promise">
-              <span><b>✦</b> Delicious Treats</span>
-              <span><b>✦</b> Trusted Quality</span>
-              <span><b>✦</b> Always Fresh</span>
-            </div>
-          </div>
-          <div class="hero-media parallax-media">
-            <img src="images/friends-bakery-hero.jpg" alt="Friends Bakery chocolate celebration cake" width="1600" height="900" fetchpriority="high">
           </div>
         </section>
 
-        <div class="hero-actions">
+        <div class="hero-actions hero-sequence">
           <button class="gold-glow" onclick="show('dashboard')">Open Dashboard</button>
           <button class="gold-outline" onclick="show('add-sale')">Add Today's Sale</button>
           <button class="gold-outline" onclick="show('pricing')">Pricing ₹299+</button>
@@ -58,26 +53,6 @@
           </div>
         </section>
 
-        <section class="category-section content-section reveal reveal-up" id="categories" aria-labelledby="category-title">
-          <div class="section-heading">
-            <p>Fresh from our bakery</p>
-            <h2 id="category-title">Find your favourite</h2>
-          </div>
-          <div class="category-grid">
-            <button class="category-card" type="button" onclick="show('pricing')"><span class="category-image"><img src="images/bakery-celebration.jpg" alt="" loading="lazy"></span><span class="category-name">Cakes</span></button>
-            <button class="category-card" type="button" onclick="show('pricing')"><span class="category-image"><img src="images/bakery-fresh.jpg" alt="" loading="lazy"></span><span class="category-name">Cupcakes</span></button>
-            <button class="category-card" type="button" onclick="show('pricing')"><span class="category-image"><img src="images/friends-bakery-hero.jpg" alt="" loading="lazy"></span><span class="category-name">Pastries</span></button>
-            <button class="category-card" type="button" onclick="show('pricing')"><span class="category-image"><img src="images/bakery-fresh.jpg" alt="" loading="lazy"></span><span class="category-name">Cookies</span></button>
-            <button class="category-card" type="button" onclick="show('pricing')"><span class="category-image"><img src="images/bakery-celebration.jpg" alt="" loading="lazy"></span><span class="category-name">Bread</span></button>
-          </div>
-        </section>
-
-        <section class="promo-banner reveal reveal-up" aria-label="Bakery promotion">
-          <div class="promo-icon" aria-hidden="true">✦</div>
-          <div><p class="section-kicker">A little sweetness goes a long way</p><h2>Sweet Moments, Made Better!</h2><p>With Friends Bakery.</p></div>
-          <button type="button" onclick="show('pricing')">Shop Now</button>
-        </section>
-
         <section class="visit-section reveal reveal-up">
           <div>
             <p class="visit-label">Visit us</p>
@@ -104,6 +79,12 @@
 
   function setupFrontAnimations() {
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    document.querySelectorAll('.category-section, .promo-banner, #categories').forEach(element => element.remove());
+    document.querySelectorAll('button, h2').forEach(element => {
+      if (element.textContent.trim() === 'Shop Now' || element.textContent.trim() === 'Find your favourite') {
+        element.closest('.category-section, .promo-banner')?.remove();
+      }
+    });
 
     if (!reduceMotion) {
       requestAnimationFrame(() => document.querySelector('.front-hero')?.classList.add('is-loaded'));
@@ -117,7 +98,7 @@
         });
       }, { threshold: 0.14, rootMargin: '0px 0px -8% 0px' });
 
-      document.querySelectorAll('.reveal, .category-section').forEach(element => observer.observe(element));
+      document.querySelectorAll('.reveal').forEach(element => observer.observe(element));
 
       let ticking = false;
       const updateScroll = () => {
@@ -148,7 +129,7 @@
       }, { passive: true });
       updateScroll();
     } else {
-      document.querySelectorAll('.reveal, .category-section').forEach(element => element.classList.add('is-visible'));
+      document.querySelectorAll('.reveal').forEach(element => element.classList.add('is-visible'));
       document.querySelector('.front-hero')?.classList.add('is-loaded');
     }
   }
