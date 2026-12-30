@@ -100,6 +100,31 @@
     toast('Customer data and linked sales deleted');
   };
 
+  window.deleteSale = function (invoice) {
+    const sale = db.sales.find(item => String(item.inv) === String(invoice));
+    if (!sale) return toast('Sale not found');
+    const restoreStock = sale.status === 'Completed';
+    if (!confirm(`Permanently delete sale "${sale.inv}"?${restoreStock ? ' Stock will be restored.' : ''} This cannot be undone.`)) return;
+
+    if (restoreStock) {
+      (sale.items || []).forEach(item => {
+        const product = db.products.find(candidate => String(candidate.id) === String(item.pid));
+        const quantity = Number(item.qty);
+        if (!product || !Number.isFinite(quantity) || quantity <= 0) return;
+        product.stock = Number(product.stock || 0) + quantity;
+        db.stockMoves.push(today() + ' • ' + product.name + ' +' + quantity + ' (Deleted sale ' + sale.inv + ')');
+      });
+    }
+
+    db.sales = db.sales.filter(item => item !== sale);
+    const deletedSaleId = sale.id !== undefined && sale.id !== null ? sale.id : sale.inv;
+    db.deletedSaleIds = [...new Set([...(db.deletedSaleIds || []).map(String), String(deletedSaleId)])];
+    audit('Sale deleted ' + sale.inv);
+    save();
+    render();
+    toast('Sale deleted' + (restoreStock ? '; stock restored' : ''));
+  };
+
   window.addSale = function () {
     const productId = document.getElementById('pid')?.value;
     const product = db.products.find(p => String(p.id) === String(productId) && p.active);
@@ -211,7 +236,9 @@
   };
 
   document.addEventListener('click', event => {
-    const button = event.target instanceof Element ? event.target.closest('[data-delete-customer-id]') : null;
-    if (button) window.deleteCustomerData(button.dataset.deleteCustomerId);
+    const button = event.target instanceof Element ? event.target.closest('[data-delete-customer-id], [data-delete-sale-invoice]') : null;
+    if (!button) return;
+    if (button.hasAttribute('data-delete-sale-invoice')) window.deleteSale(button.dataset.deleteSaleInvoice);
+    else window.deleteCustomerData(button.dataset.deleteCustomerId);
   });
 })();

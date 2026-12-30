@@ -65,7 +65,7 @@
       staff: mergeArrays(b.staff, a.staff, ['name', 'role', 'branch']),
       products: mergeArrays(b.products, a.products, ['id', 'sku', 'name']).filter(p => !deletedProductIds.includes(String(p.id))),
       customers: mergeArrays(b.customers, a.customers, ['id', 'phone', 'name']).filter(c => !deletedCustomerIds.includes(String(c.id))),
-      sales: mergeArrays(b.sales, a.sales, ['inv', 'idempotency_key', 'id']).filter(s => !deletedSaleIds.includes(String(s.id))),
+      sales: mergeArrays(b.sales, a.sales, ['inv', 'idempotency_key', 'id']).filter(s => !deletedSaleIds.includes(String(s.id)) && !deletedSaleIds.includes(String(s.inv))),
       expenses: mergeArrays(b.expenses, a.expenses, ['id']).filter(e => !deletedExpenseIds.includes(String(e.id))),
       payments: mergeArrays(b.payments, a.payments, ['ref', 'date', 'plan']),
       stockMoves: [...new Set([...(b.stockMoves || []), ...(a.stockMoves || [])])],
