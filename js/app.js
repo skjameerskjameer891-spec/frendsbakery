@@ -103,7 +103,7 @@ function render(){let t=totals(scoped(db.sales)),tt=totals(scoped(db.sales).filt
    return `<div class="card"><b>${p.name}</b> <span class="badge">${p.sku}</span> ${p.active===false?'<span class="badge">Archived</span>':''}<p class="muted">${p.cat} • GST ${p.tax}%</p>
    <p>Cost ${fmt(p.cost)} | Price <b>${fmt(p.price)}</b> | Margin ${fmt(p.price-p.cost)}</p>
    <p>Stock: <b class="${p.stock<=p.min?'warn':''}">${p.stock} ${p.unit}</b> • Sold: ${summary.qty} • Revenue: ${fmt(summary.revenue)}</p>
-   <button class="ghost" onclick="editPrice(${p.id})">Edit Price</button> <button class="ghost" onclick="${p.active===false?'restoreProduct':'delProduct'}(${p.id})">${p.active===false?'Restore':'Archive'}</button></div>`}).join('')}</div>`}
+   <button class="ghost" onclick="editPrice(${p.id})">Edit Price</button> <button class="ghost" onclick="${p.active===false?'restoreProduct':'delProduct'}(${p.id})">${p.active===false?'Restore':'Archive'}</button> <button class="ghost" type="button" onclick="deleteProduct(${p.id})">Delete</button></div>`}).join('')}</div>`}
  else if(page=='inventory'){$('#app').innerHTML=`<h2>📦 Inventory</h2>
   ${db.products.map(p=>`<div class="card"><b>${p.name}</b> — Stock <b>${p.stock}</b> / Min ${p.min}
   <div class="bar"><i style="width:${Math.min(100,p.stock/Math.max(p.min*4,1)*100)}%"></i></div>

@@ -66,6 +66,9 @@ branch list when available.
 
 Products can be archived and restored from the Products page. Archived products
 remain in saved data and historical reports but are excluded from new sales.
+Use **Delete** on a product to permanently remove it from the catalog; prior
+sale details remain intact, and a deletion marker prevents the product from
+returning during cloud synchronization.
 
 Expenses can be permanently deleted from Expenses & P&L. Confirmation is
 required; deleted expenses and matching archived-expense details are removed
