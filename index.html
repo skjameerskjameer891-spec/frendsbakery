@@ -8,17 +8,16 @@
  <title>Friends Bakery Sales Analytics</title>
  <link rel="manifest" href="manifest.webmanifest">
  <link rel="stylesheet" href="css/style.css">
- <link rel="stylesheet" href="css/front.css?v=ist-clock-v1">
+ <link rel="stylesheet" href="css/front.css?v=brand-only-header-v1">
 </head>
 <body>
 <a class="skip-link" href="#app">Skip to main content</a>
 <header class="topbar">
  <button id="menuBtn" class="menu-btn" type="button" aria-label="Open menu" aria-controls="drawer" aria-expanded="false">☰</button>
+ <div class="brand"><span class="brand-gold">Friends Bakery</span></div>
  <div class="head-btns">
   <label class="sr-only" for="branchSel">Branch</label>
   <select id="branchSel" aria-label="Select branch" onchange="localStorage.setItem('fb_active_branch_id',this.value);render()"></select>
-  <span id="syncStatus" class="sync-status" role="status" aria-live="polite">Checking shared data…</span>
-  <time id="istClock" class="ist-clock" aria-label="Current time in India Standard Time" aria-live="off">IST --:--:--</time>
   <button class="ghost theme-btn" id="themeBtn" type="button" onclick="toggleTheme()" aria-label="Toggle color theme">🌙</button>
   <button type="button" onclick="show('admin')">Super Admin</button>
  </div>
@@ -41,7 +40,6 @@
 <script src="js/cross-device-sync.js?v=cross-device-v7"></script>
 <script src="js/loyalty.js"></script>
 <script src="js/drawer.js?v=drawer-scroll-v1"></script>
-<script src="js/india-clock.js?v=ist-clock-v1"></script>
 <script src="js/front-page.js?v=two-column-hero-v1"></script>
 <script src="js/delete-fix.js?v=delete-v1"></script>
 <script src="js/stable-product.js?v=stable-product-v2"></script>
