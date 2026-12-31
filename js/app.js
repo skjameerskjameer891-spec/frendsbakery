@@ -99,7 +99,7 @@ function render(){let t=totals(scoped(db.sales)),tt=totals(scoped(db.sales).filt
   }else{
    buckets=[...Array(days)].map((_,index)=>{
     const date=dAgo(days-1-index);
-    return{key:date,label:date.slice(5)}
+    return{key:date,label:days===7?'Day '+(index+1):String(index+1).padStart(2,'0')}
    })
   }
   const bucketTotals=new Map(buckets.map(bucket=>[bucket.key,0]));
@@ -111,7 +111,6 @@ function render(){let t=totals(scoped(db.sales)),tt=totals(scoped(db.sales).filt
   const chartMax=Math.max(...chartValues.map(Math.abs),1);
   const lowStockProducts=db.products.filter(product=>product.active!==false&&Number(product.stock||0)<=Number(product.min||0));
   const metricCard=(label,value,detail)=>`<div class="card dashboard-metric"><span class="muted">${label}</span><b>${value}</b><span class="muted">${detail}</span></div>`;
-  const chartLabelEvery=days===7?1:days===30?5:1;
   const trendDescription=days===365?'Monthly sales across the last 12 months':'Daily sales across the last '+days+' days';
   $('#app').innerHTML=`<div class="dashboard-header"><div><p class="section-kicker">Sales analytics</p><h2>📊 Dashboard</h2>
   <p class="muted">Track sales, profit and customer activity for your selected period.</p></div>
@@ -129,11 +128,10 @@ function render(){let t=totals(scoped(db.sales)),tt=totals(scoped(db.sales).filt
   ${metricCard('Low-stock items',lowStockProducts.length,'Need restocking')}</div>
   <div class="card dashboard-trend-card"><div class="dashboard-card-heading"><div><h3>Sales trend</h3><p class="muted">${trendDescription}</p></div>
   <span class="dashboard-trend-total">${fmt(periodTotals.net)}</span></div>
-  <div class="sales-trend-chart" role="img" aria-label="${periodLabel} sales trend">
+  <div class="sales-trend-chart ${days===30?'daily-month':''}" role="img" aria-label="${periodLabel} sales trend">
   ${buckets.map((bucket,index)=>{
    const amount=chartValues[index],height=Math.max(3,Math.abs(amount)/chartMax*142);
-   const showLabel=chartLabelEvery===1||index%chartLabelEvery===0||index===buckets.length-1;
-   return `<div class="sales-trend-column" title="${bucket.key}: ${fmt(amount)}"><div class="sales-trend-bar ${amount<0?'negative':''}" style="height:${height}px"></div><span>${showLabel?bucket.label:''}</span></div>`
+   return `<div class="sales-trend-column" title="${bucket.key}: ${fmt(amount)}"><div class="sales-trend-bar ${amount<0?'negative':''}" style="height:${height}px"></div><span>${bucket.label}</span></div>`
   }).join('')}</div>
   <p class="muted dashboard-trend-note">${periodSales.length?periodSales.length+' completed sales included.':'No completed sales found for this period.'}</p></div>
   <div class="grid dashboard-insights"><div class="card"><h3>🏆 Top products</h3>

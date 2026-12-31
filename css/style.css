@@ -61,6 +61,8 @@ button:disabled{opacity:.55;cursor:not-allowed}nav button{min-height:42px}.card{
 .dashboard-card-heading{align-items:flex-start}
 .dashboard-trend-total{color:#fbbf24;font-size:21px;font-weight:800}
 .sales-trend-chart{height:205px;display:flex;align-items:stretch;gap:clamp(3px,1vw,10px);padding:16px 2px 0;border-bottom:1px solid #3a4152}
+.sales-trend-chart.daily-month{overflow-x:auto;overflow-y:hidden}
+.sales-trend-chart.daily-month .sales-trend-column{flex:1 0 24px}
 .sales-trend-column{display:flex;flex:1;min-width:0;height:100%;flex-direction:column;align-items:center;justify-content:flex-end;gap:8px}
 .sales-trend-bar{width:min(100%,28px);min-height:3px;border-radius:6px 6px 0 0;background:linear-gradient(180deg,#fbbf24,#d97706);transition:height .25s ease}
 .sales-trend-bar.negative{background:linear-gradient(180deg,#fb7185,#be123c)}
