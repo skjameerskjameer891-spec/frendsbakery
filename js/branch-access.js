@@ -5,14 +5,22 @@
     return String(value || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase();
   }
 
-  function editBranch(id) {
+  async function editBranch(id) {
     const branch = (db.branches || []).find(item => String(item.id) === String(id));
     if (!branch) return;
 
-    const oldName = branch.name;
-    const newName = window.prompt('Modify branch name', oldName);
+    const initialName = branch.name;
+    const newName = await appDialog.prompt({
+      title: 'Modify Branch Name',
+      message: 'Enter the updated branch name.',
+      inputLabel: 'Branch name',
+      value: initialName
+    });
     if (newName === null) return;
 
+    const currentBranch = (db.branches || []).find(item => String(item.id) === String(id));
+    if (!currentBranch) return toast('Branch not found');
+    const oldName = currentBranch.name;
     const trimmedName = newName.trim().replace(/\s+/g, ' ');
     if (!trimmedName) return toast('Branch name cannot be empty');
     if (trimmedName.length > 80) return toast('Branch name must be 80 characters or fewer');
@@ -21,39 +29,58 @@
       return toast('Branch already exists');
     }
 
-    branch.name = trimmedName;
-    branch.updatedAt = new Date().toISOString();
-    (db.staff || []).forEach(staff => {
-      if (normalizeName(staff.branch) === normalizeName(oldName)) staff.branch = trimmedName;
+    commitDbChange(['branches', 'staff', 'audit'], () => {
+      db.branches = db.branches.map(item => String(item.id) === String(id)
+        ? { ...item, name: trimmedName, updatedAt: new Date().toISOString() }
+        : item);
+      db.staff = (db.staff || []).map(staff => normalizeName(staff.branch) === normalizeName(oldName)
+        ? { ...staff, branch: trimmedName }
+        : staff);
+      audit('Branch renamed ' + oldName + ' to ' + trimmedName);
     });
-    audit('Branch renamed ' + oldName + ' to ' + trimmedName);
-    save();
     initNav();
     render();
     toast('Branch name saved locally; cloud sync pending');
   }
 
-  function deleteBranch(id) {
+  async function deleteBranch(id) {
     const branch = (db.branches || []).find(item => String(item.id) === String(id));
     if (!branch) return;
     if (db.branches.length <= 1) return toast('Keep at least one branch');
 
-    const sales = (db.sales || []).filter(sale => String(sale.branch) === String(id));
-    const expenses = (db.expenses || []).filter(expense => String(expense.branch) === String(id));
-    const message = `Permanently delete "${branch.name}", its ${sales.length} sales, and ${expenses.length} expenses? This cannot be undone.`;
-    if (!window.confirm(message)) return;
-
-    db.branches = db.branches.filter(item => String(item.id) !== String(id));
-    db.sales = (db.sales || []).filter(sale => String(sale.branch) !== String(id));
-    db.expenses = (db.expenses || []).filter(expense => String(expense.branch) !== String(id));
-    db.staff = (db.staff || []).filter(staff => normalizeName(staff.branch) !== normalizeName(branch.name));
-    audit('Branch permanently deleted ' + branch.name + ' (' + sales.length + ' sales, ' + expenses.length + ' expenses)');
-
-    if (localStorage.getItem(activeBranchKey) === String(id)) localStorage.setItem(activeBranchKey, '0');
-    save();
-    initNav();
-    render();
-    toast('Branch and its sales and expenses permanently deleted');
+    return appDialog.runConfirmed('delete-branch:' + id, {
+      title: 'Delete Branch?',
+      message: 'Delete this branch and its sales and expenses?',
+      confirmText: 'Delete'
+    }, () => {
+      const currentBranch = (db.branches || []).find(item => String(item.id) === String(id));
+      if (!currentBranch) return toast('Branch not found');
+      if (db.branches.length <= 1) return toast('Keep at least one branch');
+      const sales = (db.sales || []).filter(sale => String(sale.branch) === String(id));
+      const expenses = (db.expenses || []).filter(expense => String(expense.branch) === String(id));
+      const previousActiveBranch = localStorage.getItem(activeBranchKey);
+      try {
+        commitDbChange(['branches', 'sales', 'expenses', 'staff', 'audit'], () => {
+          db.branches = db.branches.filter(item => String(item.id) !== String(id));
+          db.sales = (db.sales || []).filter(sale => String(sale.branch) !== String(id));
+          db.expenses = (db.expenses || []).filter(expense => String(expense.branch) !== String(id));
+          db.staff = (db.staff || []).filter(staff => normalizeName(staff.branch) !== normalizeName(currentBranch.name));
+          audit('Branch permanently deleted ' + currentBranch.name + ' (' + sales.length + ' sales, ' + expenses.length + ' expenses)');
+          if (previousActiveBranch === String(id)) localStorage.setItem(activeBranchKey, '0');
+        });
+      } catch (error) {
+        try {
+          if (previousActiveBranch === null) localStorage.removeItem(activeBranchKey);
+          else localStorage.setItem(activeBranchKey, previousActiveBranch);
+        } catch (restoreError) {
+          console.error('Branch selection could not be restored after deletion failed.', restoreError);
+        }
+        throw error;
+      }
+      initNav();
+      render();
+      toast('Branch and its sales and expenses permanently deleted');
+    }, 'Branch deletion failed. Please try again.');
   }
 
   function refreshBranchOptions(preferredId) {

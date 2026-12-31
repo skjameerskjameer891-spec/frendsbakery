@@ -67,6 +67,13 @@ branch list when available.
 Products can be archived and restored from the Products page. Archived products
 remain in saved data and historical reports but are excluded from new sales.
 
+Expenses can be permanently deleted from Expenses & P&L. Confirmation is
+required; deleted expenses and matching archived-expense details are removed
+from saved data and profit and loss totals.
+
+Delete, archive, refund, and branch/price edit actions use the in-site dialog
+instead of browser-generated confirmation or prompt popups.
+
 On the **Sales Transactions** page, the customer filter lists only customers
 with linked sales; selecting one shows their saved details and filters their
 invoices. Use **Delete Customer** in a linked sale's Action column and confirm

@@ -6,6 +6,11 @@ window.__fbHadSavedDb=Boolean(localStorage.getItem('fb_sales_db_v2'));
 window.__fbHadPendingSave=localStorage.getItem('fb_cloud_save_pending')==='1';
 try{db=JSON.parse(localStorage.getItem('fb_sales_db_v2'))}catch(e){}
 function save(){localStorage.setItem('fb_sales_db_v2',JSON.stringify(db))}
+function commitDbChange(collections,update){
+ const previous=Object.fromEntries(collections.map(name=>[name,db[name]]));
+ try{update();save()}catch(error){collections.forEach(name=>{db[name]=previous[name]});throw error}
+}
+window.commitDbChange=commitDbChange;
 function dAgo(i){let x=new Date();x.setDate(x.getDate()-i);return x.toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'})}
 function seed(){
  db={business:{name:CONFIG.BUSINESS_NAME,type:'Bakery',address:'',phone:'',gstin:''},
@@ -199,9 +204,17 @@ function addSale(){let p=db.products.find(x=>x.id==$('#pid').value),qty=+$('#qty
  db.sales.push({id:Date.now(),inv,date:$('#sdate').value||today(),branch:+$('#br').value,customer:$('#cust').value,
   items:[{pid:p.id,name:p.name,qty,price:p.price,cost:p.cost}],discount:+$('#disc').value||0,tax:+$('#tax').value||0,pay:$('#pay').value,status:'Completed',staff:'Owner'});
  db.stockMoves.push(today()+' • '+p.name+' -'+qty+' (Sale '+inv+')');audit('Sale '+inv+' '+fmt(qty*p.price));save();toast('✔ Sale saved '+inv);show('sales')}
-function refund(id){if(!confirm('Refund/cancel this sale? Stock will be restored.'))return;let s=db.sales.find(x=>x.id==id);
- if(!s||s.status!='Completed')return;s.status='Refunded';s.items.forEach(i=>{let p=db.products.find(x=>x.id==i.pid);if(p)p.stock+=i.qty});
- audit('Refund '+s.inv);save();render();toast('Refunded. Stock restored.')}
+async function refund(id){let s=db.sales.find(x=>String(x.id)===String(id));if(!s||s.status!=='Completed')return;
+ return appDialog.runConfirmed('refund:'+s.id,{title:'Refund Sale?',message:'Refund this sale and restore its stock?',confirmText:'Refund'},()=>{
+  const quantities=new Map();
+  (s.items||[]).forEach(item=>{const product=db.products.find(candidate=>String(candidate.id)===String(item.pid)),quantity=Number(item.qty);if(product&&Number.isFinite(quantity)&&quantity>0)quantities.set(String(item.pid),(quantities.get(String(item.pid))||0)+quantity)});
+  commitDbChange(['sales','products','audit'],()=>{
+   db.sales=db.sales.map(sale=>sale===s?{...sale,status:'Refunded'}:sale);
+   db.products=db.products.map(product=>quantities.has(String(product.id))?{...product,stock:Number(product.stock||0)+quantities.get(String(product.id))}:product);
+   audit('Refund '+s.inv);
+  });
+  render();toast('Refunded. Stock restored');
+ },'Refund failed. Please try again.')}
 function receipt(id){let s=db.sales.find(x=>x.id==id);if(!s)return;let w=window.open('','_blank','width=420,height=700');if(!w)return toast('Allow popups to print receipts');let lines=s.items.map(i=>'<tr><td>'+escapeHtml(i.name)+' × '+i.qty+'</td><td style="text-align:right">'+fmt(i.qty*i.price)+'</td></tr>').join('');w.document.write('<html><head><title>Receipt '+s.inv+'</title><style>body{font-family:Arial;max-width:360px;margin:auto;padding:16px}h2,.muted{text-align:center}table{width:100%;border-collapse:collapse}td{padding:7px 2px;border-bottom:1px dashed #bbb}.total{font-size:18px;font-weight:bold}@media print{button{display:none}}</style></head><body><h2>'+escapeHtml(db.business.name)+'</h2><p class="muted">'+escapeHtml(db.business.address||'')+'<br>'+escapeHtml(db.business.phone||'')+'</p><p><b>'+s.inv+'</b><br>'+s.date+'<br>Payment: '+escapeHtml(s.pay)+'</p><table>'+lines+'<tr><td>Discount</td><td style="text-align:right">-'+fmt(s.discount)+'</td></tr><tr><td>Tax</td><td style="text-align:right">'+fmt(s.tax)+'</td></tr><tr><td class="total">TOTAL</td><td class="total" style="text-align:right">'+fmt(saleNet(s))+'</td></tr></table><p class="muted">Thank you for your purchase!</p><button onclick="window.print()">Print Receipt</button></body></html>');w.document.close()}
 function addProduct(){const name=$('#pn')?.value.trim();
  const cat=$('#pcat')?.value.trim()||'General';
@@ -221,15 +234,28 @@ function addProduct(){const name=$('#pn')?.value.trim();
  audit('Product added '+name);
  save();render();toast('Product added — visible in sales and reports');
 }
-function editPrice(id){let p=db.products.find(x=>x.id==id);if(!p)return toast('Product not found');let v=prompt('New selling price for '+p.name,p.price);if(v===null)return;if(v.trim()===''||!Number.isFinite(Number(v))||Number(v)<0)return toast('Enter a valid selling price');p.price=Number(v);save();render();toast('Price updated (old sales keep old price)')}
-function delProduct(id){if(confirm('Archive this product? Past sales stay safe.')){let p=db.products.find(x=>x.id==id);if(p)p.active=false;save();render();toast('Product archived; historical data preserved')}}
+async function editPrice(id){let p=db.products.find(x=>String(x.id)===String(id));if(!p)return toast('Product not found');let v=await appDialog.prompt({title:'Edit selling price',message:'Enter the new selling price.',inputLabel:'Selling price (₹)',inputType:'number',value:p.price,min:'0',step:'0.01'});if(v===null)return;if(v.trim()===''||!Number.isFinite(Number(v))||Number(v)<0)return toast('Enter a valid selling price');p=db.products.find(x=>String(x.id)===String(id));if(!p)return toast('Product not found');commitDbChange(['products'],()=>{db.products=db.products.map(product=>String(product.id)===String(id)?{...product,price:Number(v)}:product)});render();toast('Price updated (old sales keep old price)')}
+async function delProduct(id){let p=db.products.find(x=>String(x.id)===String(id));if(!p||p.active===false)return;
+ return appDialog.runConfirmed('archive-product:'+p.id,{title:'Archive Product?',message:'Archive this product? Past sales and stock history will be preserved.',confirmText:'Archive'},()=>{
+  commitDbChange(['products','audit'],()=>{db.products=db.products.map(product=>product===p?{...product,active:false}:product);audit('Product archived '+p.name)});
+  render();toast('Product archived; historical data preserved');
+ },'Archive failed. Please try again.')}
 function stock(id,n,reason){let p=db.products.find(x=>x.id==id);p.stock=Math.max(0,p.stock+n);
  db.stockMoves.push(today()+' • '+p.name+' '+(n>0?'+':'')+n+' ('+reason+')');save();render();toast(p.name+' stock: '+p.stock)}
 function addCustomer(){let name=$('#cn').value.trim();if(!name)return toast('Enter customer name');
  let id='FB-'+String(db.customers.length+1).padStart(5,'0');db.customers.push({id,name,phone:$('#cp').value});save();render();toast('✔ Customer created '+id)}
 function addExpense(){let amt=Number($('#ea')?.value);if(!Number.isFinite(amt)||amt<=0)return toast('Enter a valid expense amount');
  db.expenses.push({id:Date.now(),date:today(),cat:$('#ec').value,amount:amt,branch:branchId()||1,note:$('#en').value});save();render();toast('Expense added')}
-function delExpense(id){let e=db.expenses.find(x=>x.id==id);if(e)e.deleted=true;save();render();toast('Expense archived; history preserved')}
+async function delExpense(id){let e=db.expenses.find(x=>String(x.id)===String(id));if(!e)return;
+ return appDialog.runConfirmed('delete-expense:'+id,{title:'Delete Expense?',message:'Are you sure you want to delete this expense?',confirmText:'Delete'},()=>{
+  commitDbChange(['expenses','audit'],()=>{
+   db.expenses=db.expenses.filter(x=>String(x.id)!==String(id));
+   const archivedAuditEntry=`Expense archived ${e.cat} ${fmt(e.amount)}`;
+   db.audit=(db.audit||[]).filter(entry=>!String(entry).includes(archivedAuditEntry));
+   audit('Expense permanently deleted');
+  });
+  render();toast('Expense deleted successfully.');
+ },'Expense deletion failed. Please try again.')}
 function addBranch(){let n=$('#bn').value.trim();if(!n)return toast('Enter branch name');
  n=n.replace(/\s+/g,' ');if(n.length>80)return toast('Branch name must be 80 characters or fewer');
  if(db.branches.some(b=>b.name.trim().toLowerCase()===n.toLowerCase()))return toast('Branch already exists');

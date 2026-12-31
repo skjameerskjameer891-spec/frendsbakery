@@ -39,22 +39,40 @@
     return { gross, disc, tax, net, cogs, gp, exp, np: gp - exp, orders: list.length };
   };
 
-  window.delExpense = function (id) {
+  window.delExpense = async function (id) {
     const expense = db.expenses.find(e => String(e.id) === String(id));
     if (!expense) return;
-    if (!confirm('Archive this expense? The historical record will be kept.')) return;
-    expense.deleted = true;
-    audit('Expense archived ' + expense.cat + ' ' + fmt(expense.amount));
-    save(); render(); toast('Expense archived; history preserved');
+    return appDialog.runConfirmed('delete-expense:' + id, {
+      title: 'Delete Expense?',
+      message: 'Are you sure you want to delete this expense?',
+      confirmText: 'Delete'
+    }, () => {
+      commitDbChange(['expenses', 'audit'], () => {
+        db.expenses = db.expenses.filter(item => String(item.id) !== String(id));
+        const archivedAuditEntry = `Expense archived ${expense.cat} ${fmt(expense.amount)}`;
+        db.audit = (db.audit || []).filter(entry => !String(entry).includes(archivedAuditEntry));
+        audit('Expense permanently deleted');
+      });
+      render();
+      toast('Expense deleted successfully.');
+    }, 'Expense deletion failed. Please try again.');
   };
 
-  window.delProduct = function (id) {
-    if (!confirm('Archive this product? Past sales and analytics remain available.')) return;
+  window.delProduct = async function (id) {
     const product = db.products.find(p => String(p.id) === String(id));
-    if (!product) return;
-    product.active = false;
-    audit('Product archived ' + product.name);
-    save(); render(); toast('Product archived; historical data preserved');
+    if (!product || product.active === false) return;
+    return appDialog.runConfirmed('archive-product:' + id, {
+      title: 'Archive Product?',
+      message: 'Archive this product? Past sales and stock history will be preserved.',
+      confirmText: 'Archive'
+    }, () => {
+      commitDbChange(['products', 'audit'], () => {
+        db.products = db.products.map(item => item === product ? { ...item, active: false } : item);
+        audit('Product archived ' + product.name);
+      });
+      render();
+      toast('Product archived; historical data preserved');
+    }, 'Archive failed. Please try again.');
   };
 
   function nextCustomerId() {
@@ -77,62 +95,83 @@
     save(); render(); toast('Customer created ' + id);
   };
 
-  window.deleteCustomerData = function (customerId) {
+  window.deleteCustomerData = async function (customerId) {
     const customer = db.customers.find(item => String(item.id) === String(customerId));
     if (!customer) return toast('Select a customer to delete');
 
-    const linkedSales = salesForCustomer(customer);
-    if (!confirm(`Permanently delete customer "${customer.name}" and ${linkedSales.length} linked sales from all branches? This cannot be undone. Product stock will not be changed.`)) return;
+    return appDialog.runConfirmed('delete-customer:' + customer.id, {
+      title: 'Delete Customer?',
+      message: 'Delete this customer and their linked sales? Product stock will not change.',
+      confirmText: 'Delete'
+    }, () => {
+      const currentCustomer = db.customers.find(item => String(item.id) === String(customerId));
+      if (!currentCustomer) return toast('Customer not found');
+      const linkedSales = salesForCustomer(currentCustomer);
+      const saleIds = linkedSales.filter(sale => sale.id !== undefined && sale.id !== null).map(sale => String(sale.id));
+      const saleSet = new Set(linkedSales);
+      commitDbChange(['customers', 'sales', 'deletedCustomerIds', 'deletedSaleIds', 'audit'], () => {
+        db.customers = db.customers.filter(item => String(item.id) !== String(currentCustomer.id));
+        db.sales = db.sales.filter(sale => !saleSet.has(sale));
+        db.deletedCustomerIds = [...new Set([...(db.deletedCustomerIds || []).map(String), String(currentCustomer.id)])];
+        db.deletedSaleIds = [...new Set([...(db.deletedSaleIds || []).map(String), ...saleIds])];
 
-    const saleIds = linkedSales.filter(sale => sale.id !== undefined && sale.id !== null).map(sale => String(sale.id));
-    const saleSet = new Set(linkedSales);
-    db.customers = db.customers.filter(item => String(item.id) !== String(customer.id));
-    db.sales = db.sales.filter(sale => !saleSet.has(sale));
-    db.deletedCustomerIds = [...new Set([...(db.deletedCustomerIds || []).map(String), String(customer.id)])];
-    db.deletedSaleIds = [...new Set([...(db.deletedSaleIds || []).map(String), ...saleIds])];
-
-    const auditMarkers = ['Customer added ' + customer.id, 'Customer ' + customer.id];
-    db.audit = (db.audit || []).filter(entry => !auditMarkers.some(marker => String(entry).includes(marker)));
-    audit('Customer data deleted; linked sales removed: ' + linkedSales.length);
-    save();
-    render();
-    toast('Customer data and linked sales deleted');
+        const auditMarkers = ['Customer added ' + currentCustomer.id, 'Customer ' + currentCustomer.id];
+        db.audit = (db.audit || []).filter(entry => !auditMarkers.some(marker => String(entry).includes(marker)));
+        audit('Customer data deleted; linked sales removed: ' + linkedSales.length);
+      });
+      render();
+      toast('Customer data and linked sales deleted');
+    }, 'Customer deletion failed. Please try again.');
   };
 
-  window.deleteSale = function (invoice) {
+  window.deleteSale = async function (invoice) {
     const sale = db.sales.find(item => String(item.inv) === String(invoice));
     if (!sale) return toast('Sale not found');
-    const restoreStock = sale.status === 'Completed';
-    if (!confirm(`Permanently delete sale "${sale.inv}"?${restoreStock ? ' Stock will be restored.' : ''} This cannot be undone.`)) return;
-
-    if (restoreStock) {
-      (sale.items || []).forEach(item => {
-        const product = db.products.find(candidate => String(candidate.id) === String(item.pid));
-        const quantity = Number(item.qty);
-        if (!product || !Number.isFinite(quantity) || quantity <= 0) return;
-        product.stock = Number(product.stock || 0) + quantity;
-        db.stockMoves.push(today() + ' • ' + product.name + ' +' + quantity + ' (Deleted sale ' + sale.inv + ')');
+    return appDialog.runConfirmed('delete-sale:' + sale.inv, {
+      title: 'Delete Sale?',
+      message: sale.status === 'Completed' ? 'Delete this sale and restore its stock?' : 'Are you sure you want to delete this sale?',
+      confirmText: 'Delete'
+    }, () => {
+      const currentSale = db.sales.find(item => String(item.inv) === String(invoice));
+      if (!currentSale) return toast('Sale not found');
+      const restoreStock = currentSale.status === 'Completed';
+      const restockItems = restoreStock ? (currentSale.items || []).filter(item => {
+        const productExists = db.products.some(candidate => String(candidate.id) === String(item.pid));
+        return productExists && Number.isFinite(Number(item.qty)) && Number(item.qty) > 0;
+      }) : [];
+      const quantities = new Map();
+      restockItems.forEach(item => quantities.set(String(item.pid), (quantities.get(String(item.pid)) || 0) + Number(item.qty)));
+      const deletedSaleId = currentSale.id !== undefined && currentSale.id !== null ? currentSale.id : currentSale.inv;
+      commitDbChange(['sales', 'products', 'stockMoves', 'deletedSaleIds', 'audit'], () => {
+        db.sales = db.sales.filter(item => item !== currentSale);
+        db.products = db.products.map(product => quantities.has(String(product.id))
+          ? { ...product, stock: Number(product.stock || 0) + quantities.get(String(product.id)) }
+          : product);
+        db.stockMoves = [...db.stockMoves, ...restockItems.map(item => {
+          const product = db.products.find(candidate => String(candidate.id) === String(item.pid));
+          return today() + ' • ' + product.name + ' +' + item.qty + ' (Deleted sale ' + currentSale.inv + ')';
+        })];
+        db.deletedSaleIds = [...new Set([...(db.deletedSaleIds || []).map(String), String(deletedSaleId)])];
+        audit('Sale deleted ' + currentSale.inv);
       });
-    }
-
-    db.sales = db.sales.filter(item => item !== sale);
-    const deletedSaleId = sale.id !== undefined && sale.id !== null ? sale.id : sale.inv;
-    db.deletedSaleIds = [...new Set([...(db.deletedSaleIds || []).map(String), String(deletedSaleId)])];
-    audit('Sale deleted ' + sale.inv);
-    save();
-    render();
-    toast('Sale deleted' + (restoreStock ? '; stock restored' : ''));
+      render();
+      toast('Sale deleted' + (restoreStock ? '; stock restored' : ''));
+    }, 'Sale deletion failed. Please try again.');
   };
 
-  window.deleteAuditEntry = function (index) {
+  window.deleteAuditEntry = async function (index) {
     const auditIndex = Number(index);
     if (!Number.isInteger(auditIndex) || auditIndex < 0 || auditIndex >= db.audit.length) return toast('Audit entry not found');
-    const entry = db.audit[auditIndex];
-    if (!confirm(`Delete this audit log entry?\n\n${entry}`)) return;
-    db.audit.splice(auditIndex, 1);
-    save();
-    render();
-    toast('Audit log entry deleted');
+    return appDialog.runConfirmed('delete-audit:' + auditIndex, {
+      title: 'Delete Audit Entry?',
+      message: 'Are you sure you want to delete this audit entry?',
+      confirmText: 'Delete'
+    }, () => {
+      if (auditIndex >= db.audit.length) return toast('Audit entry not found');
+      commitDbChange(['audit'], () => { db.audit = db.audit.filter((entry, currentIndex) => currentIndex !== auditIndex); });
+      render();
+      toast('Audit log entry deleted');
+    }, 'Audit entry deletion failed. Please try again.');
   };
 
   let saleInProgress = false;
