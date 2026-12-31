@@ -44,7 +44,27 @@ body.light .app-dialog input{background:#fff}
 button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #60a5fa;outline-offset:2px}
 button:disabled{opacity:.55;cursor:not-allowed}nav button{min-height:42px}.card{box-shadow:0 8px 24px rgba(0,0,0,.08)}
 .table-wrap{overflow-x:auto}.status-pill{display:inline-block;padding:4px 8px;border-radius:999px;font-size:12px;background:#262b36}.status-pill.success{background:#14532d}.status-pill.pending{background:#713f12}
+.inventory-heading,.inventory-controls,.inventory-item-head,.inventory-quantity,.inventory-footer{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.inventory-heading h2,.inventory-controls h3,.inventory-item h3{margin:4px 0}
+.inventory-heading{margin-bottom:14px}.inventory-heading .section-kicker{margin:0;color:#f59e0b;font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.12em}
+.inventory-summary{grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr))}
+.inventory-stat{display:flex;flex-direction:column;gap:5px;margin:0}.inventory-stat>b{font-size:23px}
+.inventory-add .row{align-items:end}.inventory-add input{margin-bottom:8px}
+.inventory-controls{align-items:end}.inventory-controls .row{flex:1;max-width:620px}.inventory-controls input,.inventory-controls select{margin-bottom:0}
+.inventory-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));gap:4px}
+.inventory-item{min-width:0}.inventory-item-head{align-items:flex-start}.inventory-item-head .badge{margin-bottom:6px}
+.inventory-item .inventory-quantity{margin-top:15px}.inventory-quantity>b{font-size:20px}
+.inventory-low-badge{background:#713f12;color:#fcd34d}.inventory-delete{color:#fecaca!important;background:#451a1a!important}
+.inventory-actions{display:grid;grid-template-columns:minmax(100px,.55fr) repeat(2,minmax(0,1fr));align-items:end;gap:8px;margin:16px 0 12px}
+.inventory-actions label{display:block}.inventory-actions input{margin:6px 0 0}.inventory-actions button{min-height:42px}
+.inventory-footer{justify-content:flex-start;flex-wrap:wrap;border-top:1px solid #2b303c;padding-top:12px}
+.inventory-movement{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid #2b303c}
+.inventory-movement>span{overflow-wrap:anywhere}.inventory-movement button{flex:0 0 auto}
+body.light .inventory-footer{border-color:#e5e7eb}
+body.light .inventory-movement{border-color:#e5e7eb}
+.inventory-item[hidden]{display:none}
 @media(max-width:820px){.layout{grid-template-columns:1fr}aside{border-right:0;border-bottom:1px solid #262b36}nav{flex-direction:row;flex-wrap:wrap}nav button{flex:1 1 30%}.side-note{display:none}header{flex-direction:column;align-items:flex-start}}
 @media(max-width:820px){main{padding:14px}.brand{font-size:17px}.head-btns{width:100%;justify-content:space-between}.head-btns select{flex:1}.layout{min-height:calc(100vh - 118px)}nav button{flex:1 1 45%;min-height:46px}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.card{padding:13px}.big{font-size:23px}.hero{padding:24px 16px}}
 @media(max-width:480px){.grid{grid-template-columns:1fr}.head-btns button{padding:9px}.chart{gap:3px}header{padding:10px 12px}nav button{flex-basis:100%}}
+@media(max-width:600px){.inventory-heading,.inventory-controls{align-items:stretch;flex-direction:column}.inventory-controls .row{max-width:none}.inventory-actions{grid-template-columns:1fr 1fr}.inventory-actions>div{grid-column:1/-1}.inventory-heading>button{align-self:flex-start}}
 @media print{header,aside,.head-btns,button,.skip-link,#toast{display:none!important}body,.card{background:#fff!important;color:#000!important}.layout{display:block}.card{border:1px solid #ddd!important;box-shadow:none}.print-only{display:block!important}main{max-width:none;padding:0}}

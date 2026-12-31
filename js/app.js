@@ -104,13 +104,51 @@ function render(){let t=totals(scoped(db.sales)),tt=totals(scoped(db.sales).filt
    <p>Cost ${fmt(p.cost)} | Price <b>${fmt(p.price)}</b> | Margin ${fmt(p.price-p.cost)}</p>
    <p>Stock: <b class="${p.stock<=p.min?'warn':''}">${p.stock} ${p.unit}</b> • Sold: ${summary.qty} • Revenue: ${fmt(summary.revenue)}</p>
    <button class="ghost" onclick="editPrice(${p.id})">Edit Price</button> <button class="ghost" onclick="${p.active===false?'restoreProduct':'delProduct'}(${p.id})">${p.active===false?'Restore':'Archive'}</button> <button class="ghost" type="button" onclick="deleteProduct(${p.id})">Delete</button></div>`}).join('')}</div>`}
- else if(page=='inventory'){$('#app').innerHTML=`<h2>📦 Inventory</h2>
-  ${db.products.map(p=>`<div class="card"><b>${p.name}</b> — Stock <b>${p.stock}</b> / Min ${p.min}
-  <div class="bar"><i style="width:${Math.min(100,p.stock/Math.max(p.min*4,1)*100)}%"></i></div>
-  <button onclick="stock(${p.id},10,'Stock purchase')">+10 Purchase</button>
-  <button class="ghost" onclick="stock(${p.id},1,'Manual add')">+1</button>
-  <button class="ghost" onclick="stock(${p.id},-1,'Damage / Wastage')">-1 Damage</button></div>`).join('')}
-  <div class="card"><h3>Stock Movement Ledger</h3>${db.stockMoves.slice(-15).reverse().map(m=>`<p>${m}</p>`).join('')||'<p class="muted">No movements yet. Sales and stock changes appear here.</p>'}</div>`}
+ else if(page=='inventory'){
+  const activeProducts=db.products.filter(p=>p.active!==false);
+  const lowProducts=activeProducts.filter(p=>Number(p.stock||0)<=Number(p.min||0));
+  const units=activeProducts.reduce((sum,p)=>sum+Number(p.stock||0),0);
+  const value=activeProducts.reduce((sum,p)=>sum+Number(p.stock||0)*Number(p.cost||0),0);
+  const recentStockMoves=db.stockMoves.map((movement,index)=>({movement,index})).slice(-20).reverse();
+  const inventoryCard=(label,value,detail='')=>`<div class="card inventory-stat"><span class="muted">${label}</span><b>${value}</b><span class="muted">${detail}</span></div>`;
+  $('#app').innerHTML=`<div class="inventory-heading"><div><p class="section-kicker">Stock control</p><h2>📦 Inventory</h2><p class="muted">Add items, track stock, manage low-stock alerts and safely remove products.</p></div>
+  <button class="ghost" type="button" onclick="exportProducts()">⬇ Export inventory</button></div>
+  <div class="grid inventory-summary">${inventoryCard('Active items',activeProducts.length)}${inventoryCard('Units in stock',units)}${inventoryCard('Low stock',lowProducts.length,lowProducts.length?'Needs attention':'Everything is stocked')}${inventoryCard('Stock cost value',fmt(value),'Based on product cost')}</div>
+  <div class="card inventory-add"><h3>Add inventory item</h3><div class="row">
+  <div><label for="pn">Item name</label><input id="pn" placeholder="e.g. Chocolate cake"></div>
+  <div><label for="pcat">Category</label><input id="pcat" placeholder="Cakes, bread, puffs..."></div>
+  <div><label for="pc">Cost per item (₹)</label><input id="pc" type="number" min="0" step="0.01" placeholder="0.00"></div>
+  <div><label for="pp">Selling price (₹)</label><input id="pp" type="number" min="0" step="0.01" placeholder="0.00"></div>
+  <div><label for="ps">Opening quantity</label><input id="ps" type="number" min="0" step="0.01" placeholder="0"></div>
+  <div><label for="pmin">Low-stock alert at</label><input id="pmin" type="number" min="0" step="0.01" value="5"></div></div>
+  <button type="button" onclick="addProduct()">Add item to inventory</button></div>
+  <div class="card inventory-controls"><div><h3>Inventory items</h3><p class="muted">${db.products.length} total items, including archived</p></div>
+  <div class="row"><input id="inventorySearch" type="search" placeholder="Search name or category" aria-label="Search inventory" oninput="filterInventory()">
+  <select id="inventoryFilter" aria-label="Filter inventory" onchange="filterInventory()"><option value="all">All items</option><option value="low">Low stock</option><option value="active">In stock</option><option value="archived">Archived</option></select></div></div>
+  <div class="inventory-grid">${db.products.map(p=>{
+   const stockLevel=Number(p.stock||0),minimum=Number(p.min||0);
+   const archived=p.active===false,low=!archived&&stockLevel<=minimum;
+   const status=archived?'archived':low?'low':'active';
+   const statusLabel=archived?'Archived':stockLevel<=0?'Out of stock':low?'Low stock':'In stock';
+   const width=Math.max(0,Math.min(100,stockLevel/Math.max(minimum*2,1)*100));
+   return `<article class="card inventory-item" data-inventory-card data-status="${status}" data-name="${escapeHtml((p.name+' '+(p.cat||'')).toLowerCase())}">
+    <div class="inventory-item-head"><div><span class="badge ${low?'inventory-low-badge':''}">${statusLabel}</span><h3>${escapeHtml(p.name)}</h3><p class="muted">${escapeHtml(p.cat||'General')} • ${escapeHtml(p.sku||'No SKU')}</p></div>
+    <button class="ghost inventory-delete" type="button" onclick="deleteProduct(${p.id})" aria-label="Permanently delete ${escapeHtml(p.name)}">Delete</button></div>
+    <div class="inventory-quantity"><span>On hand</span><b>${stockLevel} ${escapeHtml(p.unit||'pc')}</b></div>
+    <div class="bar" aria-label="${stockLevel} in stock; minimum ${minimum}"><i style="width:${width}%"></i></div>
+    <p class="muted">Alert at ${minimum} • Cost ${fmt(p.cost)} • Price ${fmt(p.price)}</p>
+    <div class="inventory-actions"><div><label for="inventory-qty-${p.id}">Quantity</label><input id="inventory-qty-${p.id}" type="number" min="0.01" step="0.01" value="1" aria-label="Quantity for ${escapeHtml(p.name)}"></div>
+    <button type="button" onclick="adjustInventoryStock(${p.id},1,'Stock purchase')">Restock</button>
+    <button class="ghost" type="button" onclick="adjustInventoryStock(${p.id},-1,'Damage / Wastage')">Record wastage</button></div>
+    <div class="inventory-footer"><button class="ghost" type="button" onclick="editMinimumStock(${p.id})">Edit low-stock alert</button>
+    <button class="ghost" type="button" onclick="${archived?'restoreProduct':'delProduct'}(${p.id})">${archived?'Restore item':'Archive item'}</button></div>
+   </article>`;
+  }).join('')||'<div class="card muted">No inventory items yet. Add your first item above.</div>'}</div>
+  <div class="card"><div class="inventory-controls"><div><h3>Stock activity</h3><p class="muted">Delete individual entries or clear the ledger. These actions do not change product quantities or sales.</p></div>
+  <button class="ghost inventory-delete" type="button" onclick="clearStockLedger()" ${db.stockMoves.length?'':'disabled'}>Clear activity</button></div>
+  ${recentStockMoves.map(({movement,index})=>`<div class="inventory-movement"><span>${escapeHtml(movement)}</span><button class="ghost inventory-delete" type="button" onclick="deleteStockMovement(${index})" aria-label="Delete stock activity: ${escapeHtml(movement)}">Delete</button></div>`).join('')||'<p class="muted">No movements yet. Sales and stock changes will appear here.</p>'}</div>`;
+  filterInventory();
+ }
  else if(page=='customers'){$('#app').innerHTML=`<h2>👥 Customers & Loyalty</h2>
   <div class="card"><div class="row"><input id="cn" placeholder="Customer name"><input id="cp" placeholder="Phone (optional)"></div>
   <button onclick="addCustomer()">Add Customer (auto FB-00001 ID)</button></div>
@@ -242,8 +280,82 @@ async function delProduct(id){let p=db.products.find(x=>String(x.id)===String(id
   commitDbChange(['products','audit'],()=>{db.products=db.products.map(product=>product===p?{...product,active:false}:product);audit('Product archived '+p.name)});
   render();toast('Product archived; historical data preserved');
  },'Archive failed. Please try again.')}
-function stock(id,n,reason){let p=db.products.find(x=>x.id==id);p.stock=Math.max(0,p.stock+n);
- db.stockMoves.push(today()+' • '+p.name+' '+(n>0?'+':'')+n+' ('+reason+')');save();render();toast(p.name+' stock: '+p.stock)}
+function stock(id,n,reason){
+ let p=db.products.find(x=>String(x.id)===String(id));
+ const change=Number(n),current=Number(p?.stock||0);
+ if(!p)return toast('Inventory item not found');
+ if(!Number.isFinite(change)||change===0)return toast('Enter a valid stock adjustment');
+ if(!Number.isFinite(current)||current+change<0)return toast('Wastage cannot exceed available stock');
+ commitDbChange(['products','stockMoves','audit'],()=>{
+  db.products=db.products.map(item=>String(item.id)===String(id)?{...item,stock:current+change}:item);
+  db.stockMoves.push(today()+' • '+p.name+' '+(change>0?'+':'')+change+' ('+reason+')');
+  audit('Inventory adjusted '+p.name+' '+(change>0?'+':'')+change+' ('+reason+')');
+ });
+ render();toast(p.name+' stock: '+(current+change))
+}
+function adjustInventoryStock(id,direction,reason){
+ const input=$('#inventory-qty-'+id),quantity=Number(input?.value);
+ if(!Number.isFinite(quantity)||quantity<=0)return toast('Enter a quantity greater than zero');
+ stock(id,quantity*direction,reason)
+}
+async function editMinimumStock(id){
+ const product=db.products.find(item=>String(item.id)===String(id));
+ if(!product)return toast('Inventory item not found');
+ const value=await appDialog.prompt({title:'Edit low-stock alert',message:'Choose the quantity that should trigger a low-stock warning.',inputLabel:'Alert quantity',inputType:'number',value:product.min??5,min:'0',step:'0.01'});
+ if(value===null)return;
+ if(value.trim()===''||!Number.isFinite(Number(value))||Number(value)<0)return toast('Enter a valid alert quantity');
+ commitDbChange(['products','audit'],()=>{
+  db.products=db.products.map(item=>String(item.id)===String(id)?{...item,min:Number(value)}:item);
+  audit('Inventory alert updated '+product.name+' to '+Number(value));
+ });
+ render();toast('Low-stock alert updated')
+}
+function filterInventory(){
+ const term=($('#inventorySearch')?.value||'').trim().toLowerCase(),filter=$('#inventoryFilter')?.value||'all';
+ document.querySelectorAll('[data-inventory-card]').forEach(card=>{
+  const matchesTerm=card.dataset.name.includes(term),status=card.dataset.status;
+  const matchesFilter=filter==='all'||(filter==='low'?status==='low':filter===status);
+  card.hidden=!(matchesTerm&&matchesFilter)
+ })
+}
+async function deleteStockMovement(index){
+ if(!Number.isInteger(index)||index<0||index>=db.stockMoves.length)return toast('Stock activity not found');
+ const movement=db.stockMoves[index];
+ const occurrence=db.stockMoves.slice(0,index).filter(item=>item===movement).length;
+ return appDialog.runConfirmed('delete-stock-movement:'+index,{
+  title:'Delete stock activity?',
+  message:'Permanently delete this activity entry? Product stock quantities and sales will not change.',
+  confirmText:'Delete'
+ },()=>{
+  let matches=0;
+  const currentIndex=db.stockMoves.findIndex(item=>{
+   if(item!==movement)return false;
+   if(matches===occurrence)return true;
+   matches++;
+   return false
+  });
+  if(currentIndex<0)return toast('Stock activity not found');
+  commitDbChange(['stockMoves','audit'],()=>{
+   db.stockMoves=db.stockMoves.filter((item,itemIndex)=>itemIndex!==currentIndex);
+   audit('Stock activity deleted')
+  });
+  render();toast('Stock activity deleted')
+ },'Stock activity deletion failed. Please try again.')
+}
+async function clearStockLedger(){
+ if(!db.stockMoves.length)return toast('No stock activity to clear');
+ return appDialog.runConfirmed('clear-stock-ledger',{
+  title:'Clear stock activity?',
+  message:'Permanently remove all '+db.stockMoves.length+' stock activity entries? Product quantities, products, and sales will remain unchanged.',
+  confirmText:'Clear activity'
+ },()=>{
+  commitDbChange(['stockMoves','audit'],()=>{
+   db.stockMoves=[];
+   audit('Stock activity ledger cleared')
+  });
+  render();toast('Stock activity cleared; product quantities are unchanged')
+ },'Could not clear stock activity. Please try again.')
+}
 function addCustomer(){let name=$('#cn').value.trim();if(!name)return toast('Enter customer name');
  let id='FB-'+String(db.customers.length+1).padStart(5,'0');db.customers.push({id,name,phone:$('#cp').value});save();render();toast('✔ Customer created '+id)}
 function addExpense(){let amt=Number($('#ea')?.value);if(!Number.isFinite(amt)||amt<=0)return toast('Enter a valid expense amount');

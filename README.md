@@ -70,6 +70,14 @@ Use **Delete** on a product to permanently remove it from the catalog; prior
 sale details remain intact, and a deletion marker prevents the product from
 returning during cloud synchronization.
 
+The **Inventory** page provides product creation, stock summaries, low-stock
+alerts, search and status filters, quantity-based restocking and wastage
+adjustments, an activity ledger, and export. Items can be archived/restored or
+permanently deleted with confirmation; deleting an item keeps prior sale details
+and sync deletion markers intact. Stock activity can be deleted entry by entry
+or cleared as a whole; this only removes ledger entries and leaves product
+quantities, product records, and sales unchanged.
+
 Expenses can be permanently deleted from Expenses & P&L. Confirmation is
 required; deleted expenses and matching archived-expense details are removed
 from saved data and profit and loss totals.
