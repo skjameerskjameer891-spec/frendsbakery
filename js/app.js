@@ -275,7 +275,13 @@ function render(){let t=totals(scoped(db.sales)),tt=totals(scoped(db.sales).filt
   Excel users: Save As → CSV, then import here. Invalid rows are reported, never silently dropped.</p>
   <button onclick="downloadTemplate()">⬇ Download Template</button><br><br>
   <input type="file" accept=".csv" onchange="importCSV(event)"><div id="imp"></div></div>
-  <div class="card"><h3>Export</h3><button onclick="exportCSV()">⬇ Sales CSV / Excel</button>
+  <div class="card"><h3>Export data</h3><p class="muted">Leave dates blank to include all dates. Sales and expenses use the date and branch filters; customer and product exports include all records.</p>
+  <div class="row export-filters"><div><label for="exportFrom">From date</label><input id="exportFrom" type="date"></div>
+  <div><label for="exportTo">To date</label><input id="exportTo" type="date"></div>
+  <div><label for="exportBranch">Branch</label><select id="exportBranch"><option value="all">All branches</option>${db.branches.map(branch=>`<option value="${escapeHtml(branch.id)}">${escapeHtml(branch.name)}</option>`).join('')}</select></div></div>
+  <button onclick="exportFilteredSales()">⬇ Filtered sales CSV</button>
+  <button class="ghost" onclick="exportExpensesCSV()">⬇ Filtered expenses CSV</button>
+  <button class="ghost" onclick="exportCustomersCSV()">⬇ Customers CSV</button>
   <button class="ghost" onclick="exportProducts()">⬇ Products CSV</button>
   <button class="ghost" onclick="backup()">⬇ Full Backup (JSON)</button></div>`}
  else if(page=='ai'){$('#app').innerHTML=`<h2>🤖 AI Sales Assistant</h2><div class="card">
@@ -472,6 +478,42 @@ function customReport(){let f=$('#from').value,to=$('#to').value;
 function csvCell(value){const text=String(value??'');return /[",\r\n]/.test(text)?'"'+text.replace(/"/g,'""')+'"':text}
 function download(c,n,type='text/csv'){let a=document.createElement('a'),url=URL.createObjectURL(new Blob([c],{type}));a.href=url;a.download=n;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 function exportCSV(){download([['Invoice','Date','Branch','Customer','Product','Qty','Amount','Discount','Payment','Status'],...db.sales.map(s=>[s.inv,s.date,s.branch,s.customer,(s.items||[]).map(i=>i.name).join(';'),(s.items||[]).reduce((a,i)=>a+Number(i.qty||0),0),saleNet(s),s.discount,s.pay,s.status])].map(row=>row.map(csvCell).join(',')).join('\r\n'),'friends-bakery-sales.csv');toast('Sales exported')}
+function exportFilters(){
+ const from=$('#exportFrom')?.value||'',to=$('#exportTo')?.value||'',branch=$('#exportBranch')?.value||'all';
+ if(from&&to&&from>to){toast('From date must be on or before To date');return null}
+ return{from,to,branch}
+}
+function matchesExportFilters(item,filters){
+ return(!filters.from||item.date>=filters.from)&&(!filters.to||item.date<=filters.to)&&(filters.branch==='all'||String(item.branch)===filters.branch)
+}
+function exportFilteredSales(){
+ const filters=exportFilters();if(!filters)return;
+ const branches=new Map(db.branches.map(branch=>[String(branch.id),branch.name]));
+ const sales=db.sales.filter(sale=>matchesExportFilters(sale,filters));
+ const rows=[['Invoice','Date','Branch','Customer','Products','Qty','Amount','Discount','Payment','Status'],
+  ...sales.map(sale=>[sale.inv,sale.date,branches.get(String(sale.branch))||sale.branch,sale.customer,(sale.items||[]).map(item=>item.name).join(';'),
+   (sale.items||[]).reduce((sum,item)=>sum+Number(item.qty||0),0),saleNet(sale),sale.discount,sale.pay,sale.status])];
+ download(rows.map(row=>row.map(csvCell).join(',')).join('\r\n'),'friends-bakery-sales.csv');
+ toast('Exported '+sales.length+' sales')
+}
+function exportExpensesCSV(){
+ const filters=exportFilters();if(!filters)return;
+ const branches=new Map(db.branches.map(branch=>[String(branch.id),branch.name]));
+ const expenses=db.expenses.filter(expense=>!expense.deleted&&matchesExportFilters(expense,filters));
+ const rows=[['Date','Branch','Category','Amount','Note'],
+  ...expenses.map(expense=>[expense.date,branches.get(String(expense.branch))||expense.branch,expense.cat,expense.amount,expense.note||''])];
+ download(rows.map(row=>row.map(csvCell).join(',')).join('\r\n'),'friends-bakery-expenses.csv');
+ toast('Exported '+expenses.length+' expenses')
+}
+function exportCustomersCSV(){
+ const rows=[['Customer ID','Name','Phone','Completed Sales','Net Sales'],
+  ...db.customers.map(customer=>{
+   const completedSales=salesForCustomer(customer).filter(sale=>sale.status==='Completed');
+   return[customer.id,customer.name,customer.phone||'',completedSales.length,totals(completedSales).net]
+  })];
+ download(rows.map(row=>row.map(csvCell).join(',')).join('\r\n'),'friends-bakery-customers.csv');
+ toast('Exported '+db.customers.length+' customers')
+}
 function exportProducts(){download([['Name','SKU','Category','Cost','Price','Stock','MinStock'],...db.products.map(p=>[p.name,p.sku,p.cat,p.cost,p.price,p.stock,p.min])].map(row=>row.map(csvCell).join(',')).join('\r\n'),'products.csv')}
 function backup(){download(JSON.stringify(db,null,2),'friends-bakery-backup.json','application/json')}
 function downloadTemplate(){download('date,product,qty,price,cost,payment,customer\n'+today()+',Veg Puff,10,25,12,UPI,FB-00001\n'+today()+',Chocolate Cake 500g,1,399,220,Cash,FB-00002','sales-import-template.csv')}

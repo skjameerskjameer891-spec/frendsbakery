@@ -25,6 +25,10 @@ month-wise sales totals. Each period includes previous-period comparisons,
 sales trends, profit, expenses, top products, payment breakdown, and low-stock
 alerts.
 
+The **Import / Export** page exports sales and expenses by optional date range
+and branch, plus customer, product, and full JSON backup files. Sales CSV imports
+continue to report invalid rows instead of silently discarding them.
+
 ## Run locally
 npm start
 
