@@ -54,7 +54,10 @@ function show(p){if(p==='license')p='pricing';page=p;initNav();render();window.s
 function setDashboardRange(range){const selected=String(range);if(!['7','month','year'].includes(selected))return;dashboardRange=selected;render()}
 function setDashboardYear(year){const selected=Number(year);if(!Number.isInteger(selected)||selected<2000||selected>9999)return;dashboardYear=selected;render()}
 function setDashboardMonth(month){const selected=Number(month);if(!Number.isInteger(selected)||selected<1||selected>12)return;dashboardMonth=selected;render()}
-function render(){let t=totals(scoped(db.sales)),tt=totals(scoped(db.sales).filter(s=>s.date==today()));
+function render(){
+ let t,tt;
+ if(page==='home'){const sales=scoped(db.sales);t=totals(sales);tt=totals(sales.filter(s=>s.date===today()))}
+ else if(page==='expenses')t=totals(scoped(db.sales));
  const card=(a,b,c='')=>`<div class="card"><div class="muted">${a}</div><div class="big">${b}</div><div class="muted">${c}</div></div>`;
  if(page=='home'){$('#app').innerHTML=`<div class="hero"><h1>${db.business.name} Sales Analytics</h1>
   <p>Multi-business sales, profit, inventory, customers, expenses and reports — for bakeries, restaurants, retail, grocery, clothing and small businesses in India.</p>

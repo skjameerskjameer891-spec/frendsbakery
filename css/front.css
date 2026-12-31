@@ -71,3 +71,7 @@ button{background:var(--gold);color:#111;border:0;border-radius:8px;padding:10px
   .hero-copy h1{font-size:42px}
   .hero-copy h2{font-size:22px}
 }
+@media(max-width:680px){
+  .reveal-left{transform:translateX(-12px)}
+  .reveal-right{transform:translateX(12px)}
+}

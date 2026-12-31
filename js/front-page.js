@@ -39,7 +39,7 @@
             <p>From rich chocolate cakes to everyday bakery favourites, every order is prepared with care, quality and a warm Friends Bakery welcome.</p>
           </div>
           <div class="experience-image reveal reveal-right parallax-media">
-            <img src="images/bakery-celebration.jpg?v=celebration-visible" alt="Chocolate celebration cake beside Made fresh for every celebration" width="1600" height="900" fetchpriority="high">
+            <img src="images/bakery-celebration.jpg?v=645e09f" alt="Chocolate celebration cake beside Made fresh for every celebration" width="1600" height="900" loading="lazy" decoding="async">
           </div>
         </section>
 
@@ -50,7 +50,7 @@
             <p>Good ingredients, thoughtful preparation and reliable service for family moments, celebrations and everyday cravings.</p>
           </div>
           <div class="quality-image reveal reveal-right parallax-media">
-            <img src="images/bakery-fresh.jpg?v=645e09f" alt="Fresh chocolate bakery cake" width="1600" height="900" loading="lazy">
+            <img src="images/bakery-fresh.jpg?v=645e09f" alt="Fresh chocolate bakery cake" width="1600" height="900" loading="lazy" decoding="async">
           </div>
         </section>
 
