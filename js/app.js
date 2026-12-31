@@ -1,7 +1,7 @@
 const $=s=>document.querySelector(s);
 const fmt=n=>'₹'+Number(n||0).toLocaleString('en-IN',{maximumFractionDigits:2});
 const today=()=>new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'});
-let page='home', db, dashboardRange=30;
+let page='home', db, dashboardRange='month', dashboardYear=null, dashboardMonth=null;
 window.__fbHadSavedDb=Boolean(localStorage.getItem('fb_sales_db_v2'));
 window.__fbHadPendingSave=localStorage.getItem('fb_cloud_save_pending')==='1';
 try{db=JSON.parse(localStorage.getItem('fb_sales_db_v2'))}catch(e){}
@@ -51,7 +51,9 @@ function totals(list){list=list.filter(s=>s.status=='Completed');let gross=0,dis
  let net=gross-disc+tax,exp=scoped(db.expenses).filter(e=>!e.deleted).reduce((a,e)=>a+ +e.amount,0);
  return{gross,disc,tax,net,cogs,gp:net-tax-cogs,exp,np:net-tax-cogs-exp,orders:list.length}}
 function show(p){if(p==='license')p='pricing';page=p;initNav();render();window.scrollTo(0,0)}
-function setDashboardRange(days){if(![7,30,365].includes(Number(days)))return;dashboardRange=Number(days);render()}
+function setDashboardRange(range){const selected=String(range);if(!['7','month','year'].includes(selected))return;dashboardRange=selected;render()}
+function setDashboardYear(year){const selected=Number(year);if(!Number.isInteger(selected)||selected<2000||selected>9999)return;dashboardYear=selected;render()}
+function setDashboardMonth(month){const selected=Number(month);if(!Number.isInteger(selected)||selected<1||selected>12)return;dashboardMonth=selected;render()}
 function render(){let t=totals(scoped(db.sales)),tt=totals(scoped(db.sales).filter(s=>s.date==today()));
  const card=(a,b,c='')=>`<div class="card"><div class="muted">${a}</div><div class="big">${b}</div><div class="muted">${c}</div></div>`;
  if(page=='home'){$('#app').innerHTML=`<div class="hero"><h1>${db.business.name} Sales Analytics</h1>
@@ -60,14 +62,30 @@ function render(){let t=totals(scoped(db.sales)),tt=totals(scoped(db.sales).filt
   <div class="grid">${card('Today Sales',fmt(tt.net),tt.orders+' orders')}${card('Total Net Sales',fmt(t.net))}${card('Net Profit',fmt(t.np))}${card('Low Stock Items',db.products.filter(x=>x.stock<=x.min).length,'need restock')}</div>
   <div class="card"><h3>Features</h3><p>✔ Daily / Weekly / Monthly / Yearly / Custom reports &nbsp; ✔ Multi-branch &nbsp; ✔ GST summary &nbsp; ✔ CSV import/export &nbsp; ✔ AI assistant & predictions &nbsp; ✔ Manual UPI license verification &nbsp; ✔ Customer loyalty tiers</p></div>`}
  else if(page=='dashboard'){
-  const days=[7,30,365].includes(dashboardRange)?dashboardRange:30;
-  const periodLabel=days===365?'Last 12 months':'Last '+days+' days';
-  const endDate=today(),currentMonth=new Date(endDate+'T12:00:00Z');
-  const monthStart=offset=>new Date(Date.UTC(currentMonth.getUTCFullYear(),currentMonth.getUTCMonth()+offset,1)).toISOString().slice(0,10);
-  const dayBefore=date=>{const value=new Date(date+'T12:00:00Z');value.setUTCDate(value.getUTCDate()-1);return value.toISOString().slice(0,10)};
-  const startDate=days===365?monthStart(-11):dAgo(days-1);
-  const previousStart=days===365?monthStart(-23):dAgo(days*2-1);
-  const previousEnd=days===365?dayBefore(startDate):dAgo(days);
+  const range=['7','month','year'].includes(String(dashboardRange))?String(dashboardRange):'month';
+  const todayDate=today(),currentYear=Number(todayDate.slice(0,4));
+  const monthNames=['January','February','March','April','May','June','July','August','September','October','November','December'];
+  const salesDates=scoped(db.sales).map(sale=>String(sale.date||'')).filter(date=>/^\d{4}-\d{2}-\d{2}$/.test(date));
+  const latestSaleDate=salesDates.slice().sort().pop()||todayDate;
+  if(!Number.isInteger(dashboardYear))dashboardYear=Number(latestSaleDate.slice(0,4));
+  if(!Number.isInteger(dashboardMonth))dashboardMonth=Number(latestSaleDate.slice(5,7));
+  const selectedYear=dashboardYear,selectedMonth=dashboardMonth;
+  const yearOptions=[...new Set([currentYear,selectedYear,...salesDates.map(date=>Number(date.slice(0,4)))])].sort((a,b)=>b-a);
+  const selectedMonthName=monthNames[selectedMonth-1];
+  const monthStart=(year,month)=>String(year).padStart(4,'0')+'-'+String(month).padStart(2,'0')+'-01';
+  const monthEnd=(year,month)=>String(year).padStart(4,'0')+'-'+String(month).padStart(2,'0')+'-'+String(new Date(Date.UTC(year,month,0)).getUTCDate()).padStart(2,'0');
+  let periodLabel,startDate,endDate,previousStart,previousEnd;
+  if(range==='7'){
+   periodLabel='Last 7 days';startDate=dAgo(6);endDate=todayDate;
+   previousStart=dAgo(13);previousEnd=dAgo(7)
+  }else if(range==='month'){
+   periodLabel=selectedMonthName+' '+selectedYear;startDate=monthStart(selectedYear,selectedMonth);endDate=monthEnd(selectedYear,selectedMonth);
+   const priorMonth=selectedMonth===1?12:selectedMonth-1,priorYear=selectedMonth===1?selectedYear-1:selectedYear;
+   previousStart=monthStart(priorYear,priorMonth);previousEnd=monthEnd(priorYear,priorMonth)
+  }else{
+   periodLabel=String(selectedYear);startDate=selectedYear+'-01-01';endDate=selectedYear+'-12-31';
+   previousStart=(selectedYear-1)+'-01-01';previousEnd=(selectedYear-1)+'-12-31'
+  }
   const inRange=(item,start,end)=>item.date>=start&&item.date<=end;
   const sales=scoped(db.sales).filter(sale=>sale.status==='Completed');
   const periodSales=sales.filter(sale=>inRange(sale,startDate,endDate));
@@ -90,34 +108,32 @@ function render(){let t=totals(scoped(db.sales)),tt=totals(scoped(db.sales).filt
   }));
   const topPeriodProducts=[...productsBySales.entries()].sort((a,b)=>b[1].quantity-a[1].quantity).slice(0,5);
   let buckets;
-  if(days===365){
-   buckets=[...Array(12)].map((_,index)=>{
-    const date=new Date(Date.UTC(currentMonth.getUTCFullYear(),currentMonth.getUTCMonth()-11+index,1));
-    const key=date.toISOString().slice(0,7);
-    return{key,label:date.toLocaleDateString('en-IN',{month:'short',timeZone:'UTC'})}
-   })
+  if(range==='year'){
+   buckets=monthNames.map((name,index)=>({key:String(selectedYear)+'-'+String(index+1).padStart(2,'0'),label:name.slice(0,3)}))
   }else{
-   buckets=[...Array(days)].map((_,index)=>{
-    const date=dAgo(days-1-index);
-    return{key:date,label:days===7?'Day '+(index+1):String(index+1).padStart(2,'0')}
+   const dayCount=range==='7'?7:new Date(Date.UTC(selectedYear,selectedMonth,0)).getUTCDate();
+   buckets=[...Array(dayCount)].map((_,index)=>{
+    const date=range==='7'?dAgo(6-index):monthStart(selectedYear,selectedMonth).slice(0,8)+String(index+1).padStart(2,'0');
+    return{key:date,label:range==='7'?'Day '+(index+1):String(index+1).padStart(2,'0')}
    })
   }
   const bucketTotals=new Map(buckets.map(bucket=>[bucket.key,0]));
   periodSales.forEach(sale=>{
-   const bucketKey=days===365?sale.date.slice(0,7):sale.date;
+   const bucketKey=range==='year'?sale.date.slice(0,7):sale.date;
    if(bucketTotals.has(bucketKey))bucketTotals.set(bucketKey,bucketTotals.get(bucketKey)+saleNet(sale))
   });
   const chartValues=buckets.map(bucket=>bucketTotals.get(bucket.key)||0);
   const chartMax=Math.max(...chartValues.map(Math.abs),1);
   const lowStockProducts=db.products.filter(product=>product.active!==false&&Number(product.stock||0)<=Number(product.min||0));
   const metricCard=(label,value,detail)=>`<div class="card dashboard-metric"><span class="muted">${label}</span><b>${value}</b><span class="muted">${detail}</span></div>`;
-  const trendDescription=days===365?'Monthly sales across the last 12 months':'Daily sales across the last '+days+' days';
+  const trendDescription=range==='year'?'Month-wise sales for '+selectedYear:range==='month'?'Daily sales for '+selectedMonthName+' '+selectedYear:'Daily sales across the last 7 days';
   $('#app').innerHTML=`<div class="dashboard-header"><div><p class="section-kicker">Sales analytics</p><h2>📊 Dashboard</h2>
-  <p class="muted">Track sales, profit and customer activity for your selected period.</p></div>
-  <button type="button" onclick="show('add-sale')">＋ Add Sale</button></div>
-  <div class="card dashboard-period-card"><div class="dashboard-period-controls" role="group" aria-label="Sales analysis period">
-  ${[[7,'7 days'],[30,'30 days'],[365,'1 year']].map(([value,label])=>`<button type="button" class="dashboard-range-btn ${days===value?'selected':''}" aria-pressed="${days===value}" onclick="setDashboardRange(${value})">${label}</button>`).join('')}
-  </div><p class="muted dashboard-period-caption">${periodLabel}: ${startDate} – ${endDate} <span>•</span> Compared with ${previousStart} – ${previousEnd}</p></div>
+  <p class="muted">Review sales by day, month, or selected year.</p></div></div>
+  <div class="card dashboard-period-card"><div class="dashboard-period-options"><div class="dashboard-period-controls" role="group" aria-label="Sales analysis period">
+  ${[['7','7 days'],['month','Month'],['year','Year']].map(([value,label])=>`<button type="button" class="dashboard-range-btn ${range===value?'selected':''}" aria-pressed="${range===value}" onclick="setDashboardRange('${value}')">${label}</button>`).join('')}
+  </div>${range==='7'?'':`<div class="dashboard-period-filters"><label class="dashboard-filter-control">Year<select aria-label="Select sales year" onchange="setDashboardYear(this.value)">${yearOptions.map(year=>`<option value="${year}" ${selectedYear===year?'selected':''}>${year}</option>`).join('')}</select></label>
+  ${range==='month'?`<label class="dashboard-filter-control">Month<select aria-label="Select sales month" onchange="setDashboardMonth(this.value)">${monthNames.map((name,index)=>`<option value="${index+1}" ${selectedMonth===index+1?'selected':''}>${name}</option>`).join('')}</select></label>`:''}</div>`}</div>
+  <p class="muted dashboard-period-caption">${periodLabel}: ${startDate} – ${endDate} <span>•</span> Compared with ${previousStart} – ${previousEnd}</p></div>
   <div class="grid dashboard-metrics">${metricCard('Net sales',fmt(periodTotals.net),changeText)}
   ${metricCard('Completed orders',periodTotals.orders,fmt(periodTotals.orders?periodTotals.net/periodTotals.orders:0)+' average order')}
   ${metricCard('Gross profit',fmt(periodTotals.gp),grossMargin.toFixed(1)+'% gross margin')}
@@ -128,7 +144,7 @@ function render(){let t=totals(scoped(db.sales)),tt=totals(scoped(db.sales).filt
   ${metricCard('Low-stock items',lowStockProducts.length,'Need restocking')}</div>
   <div class="card dashboard-trend-card"><div class="dashboard-card-heading"><div><h3>Sales trend</h3><p class="muted">${trendDescription}</p></div>
   <span class="dashboard-trend-total">${fmt(periodTotals.net)}</span></div>
-  <div class="sales-trend-chart ${days===30?'daily-month':''}" role="img" aria-label="${periodLabel} sales trend">
+  <div class="sales-trend-chart ${range==='month'?'daily-month':''}" role="img" aria-label="${periodLabel} sales trend">
   ${buckets.map((bucket,index)=>{
    const amount=chartValues[index],height=Math.max(3,Math.abs(amount)/chartMax*142);
    return `<div class="sales-trend-column" title="${bucket.key}: ${fmt(amount)}"><div class="sales-trend-bar ${amount<0?'negative':''}" style="height:${height}px"></div><span>${bucket.label}</span></div>`

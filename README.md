@@ -19,9 +19,11 @@ low-stock alerts, customers, loyalty tiers, expenses, profit/loss, reports,
 CSV import/export, JSON backup, AI recommendations, branches, staff, UPI payment
 submission, manual license verification, audit log, business settings and dark/light mode.
 
-The dashboard offers 7-day, 30-day, and 12-month sales analysis with previous-
-period comparisons, sales trends, profit, expenses, top products, payment
-breakdown, and low-stock alerts.
+The dashboard offers rolling 7-day analysis, calendar-month daily analysis
+(including the selected month's actual number of days), and year selection with
+month-wise sales totals. Each period includes previous-period comparisons,
+sales trends, profit, expenses, top products, payment breakdown, and low-stock
+alerts.
 
 ## Run locally
 npm start
