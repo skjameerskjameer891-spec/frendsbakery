@@ -6,6 +6,7 @@
  <meta name="theme-color" content="#171a21">
  <meta name="description" content="Friends Bakery Sales Analytics — fresh cakes, puffs, bread and bakery products">
  <title>Friends Bakery Sales Analytics</title>
+ <link rel="icon" type="image/jpeg" href="images/bakery-celebration.jpg">
  <link rel="manifest" href="manifest.webmanifest">
  <link rel="stylesheet" href="css/style.css">
  <link rel="stylesheet" href="css/front.css?v=audit-delete-v1">
@@ -18,12 +19,12 @@
  <div class="head-btns">
   <button id="adminHeaderBtn" type="button" onclick="show('admin')">Super Admin</button>
   <label class="sr-only" for="branchSel">Branch</label>
-  <select id="branchSel" aria-label="Select branch" onchange="localStorage.setItem('fb_active_branch_id',this.value);render()"></select>
+  <select id="branchSel" aria-label="Select branch"></select>
   <button class="ghost theme-btn" id="themeBtn" type="button" onclick="toggleTheme()" aria-label="Toggle color theme">🌙</button>
  </div>
 </header>
 <div id="drawerOverlay" class="drawer-overlay" onclick="closeMenu()"></div>
-<aside id="drawer" class="drawer" aria-hidden="true">
+<aside id="drawer" class="drawer" aria-hidden="true" inert>
  <div class="drawer-head"><b>Friends Bakery</b><button type="button" aria-label="Close menu" onclick="closeMenu()">×</button></div>
  <nav id="drawerNav" aria-label="Main navigation"></nav>
 </aside>
@@ -33,7 +34,6 @@
 <script src="js/config.js"></script>
 <script src="js/safe.js"></script>
 <script src="js/clean-start.js"></script>
-<script src="js/nav-shim.js"></script>
 <script src="js/app.js?v=audit-delete-v1"></script>
 <script src="js/branch-access.js?v=branch-access-v2"></script>
 <script src="js/site-fixes.js?v=audit-delete-v1"></script>
@@ -44,7 +44,7 @@
 <script src="js/delete-fix.js?v=delete-v1"></script>
 <script src="js/stable-product.js?v=stable-product-v2"></script>
 <script>
-if('serviceWorker' in navigator && location.protocol !== 'file:'){navigator.serviceWorker.register('./sw.js').catch(()=>{})}
+if('serviceWorker' in navigator && location.protocol !== 'file:'){navigator.serviceWorker.register('./sw.js').catch(error=>console.error('Offline support could not be enabled.',error))}
 </script>
 </body>
 </html>

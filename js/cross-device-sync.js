@@ -26,6 +26,8 @@
   let lastSyncAt = null;
   let lastSyncedRecords = new Map();
   let deletedRecordKeys = new Set();
+  let pollTimer = null;
+  let retryDelay = 15000;
 
   function setSyncStatus(message, state) {
     const status = document.getElementById('syncStatus');
@@ -33,6 +35,16 @@
     status.textContent = message;
     status.dataset.state = state;
     status.title = message;
+  }
+
+  function scheduleSync(delay = retryDelay) {
+    clearTimeout(pollTimer);
+    pollTimer = null;
+    if (document.visibilityState === 'hidden') return;
+    pollTimer = setTimeout(() => {
+      pollTimer = null;
+      syncNow();
+    }, delay);
   }
 
   function formatTimestamp(value) {
@@ -377,17 +389,21 @@
   async function syncNow() {
     if (syncing || typeof db === 'undefined') return;
     syncing = true;
+    if (storageMode === 'unknown') setSyncStatus('Connecting to cloud…', 'pending');
     try {
       if (storageMode === 'unknown') {
         storageMode = await initializeRecordStore() ? 'records' : 'legacy';
       }
       if (storageMode === 'records') await syncRecordStore();
       else await syncLegacyStore();
+      retryDelay = 15000;
     } catch (error) {
       console.error('Cross-device sync failed.', error);
       setSyncStatus('Cloud unavailable · local data is kept', 'offline');
+      retryDelay = Math.min(retryDelay * 2, 60000);
     } finally {
       syncing = false;
+      scheduleSync();
     }
   }
 
@@ -400,7 +416,12 @@
     localStorage.setItem('fb_cloud_save_pending', '1');
     setSyncStatus('Saving to cloud…', 'pending');
     clearTimeout(window.__crossDeviceTimer);
-    window.__crossDeviceTimer = setTimeout(syncNow, 300);
+    clearTimeout(pollTimer);
+    pollTimer = null;
+    window.__crossDeviceTimer = setTimeout(() => {
+      window.__crossDeviceTimer = null;
+      syncNow();
+    }, 300);
   };
 
   document.addEventListener('input', event => {
@@ -422,13 +443,28 @@
   window.__saveCrossDevice = syncNow;
 
   window.addEventListener('beforeunload', () => {
-    if (storageMode !== 'records' && typeof db !== 'undefined') {
-      navigator.sendBeacon && navigator.sendBeacon(legacyUrl, new Blob([
-        JSON.stringify([{ state_key: stateKey, payload: db, updated_at: new Date().toISOString() }])
-      ], { type: 'application/json' }));
+    if (storageMode !== 'records' && localWritePending && typeof db !== 'undefined') {
+      fetch(legacyUrl, {
+        method: 'POST',
+        headers: { ...headers, Prefer: 'resolution=merge-duplicates,return=minimal' },
+        body: JSON.stringify([{ state_key: stateKey, payload: db, updated_at: new Date().toISOString() }]),
+        keepalive: true,
+        credentials: 'omit'
+      }).then(response => {
+        if (!response.ok) throw new Error('Shared data save failed: ' + response.status);
+      }).catch(error => console.error('Cross-device unload save failed.', error));
     }
   });
 
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+      clearTimeout(pollTimer);
+      pollTimer = null;
+    } else {
+      syncNow();
+    }
+  });
+  window.addEventListener('online', () => syncNow());
+
   syncNow();
-  setInterval(syncNow, 5000);
 })();

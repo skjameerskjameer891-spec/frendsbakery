@@ -15,6 +15,7 @@
       if (!bold) return;
       const match = bold.textContent.match(/(FB-\d+)/);
       if (!match || typeof db === 'undefined') return;
+      if (card.querySelector('.customer-purchase-summary')) return;
 
       const sales = db.sales.filter(s => s.customer === match[1] && s.status === 'Completed');
       const totalPurchases = sales.length;
@@ -29,7 +30,7 @@
       tierLines.forEach(p => p.remove());
       card.querySelectorAll('.bar').forEach(bar => bar.remove());
 
-      card.insertAdjacentHTML('beforeend', `<p><b>Lifetime purchases:</b> ${totalPurchases}</p><p><b>Most frequently purchased amount:</b> ${common ? '₹' + Number(common[0]).toLocaleString('en-IN') + ' (' + common[1] + ' purchases)' : 'No purchases yet'}</p>`);
+      card.insertAdjacentHTML('beforeend', `<div class="customer-purchase-summary"><p><b>Lifetime purchases:</b> ${totalPurchases}</p><p><b>Most frequently purchased amount:</b> ${common ? '₹' + Number(common[0]).toLocaleString('en-IN') + ' (' + common[1] + ' purchases)' : 'No purchases yet'}</p></div>`);
     });
   }
 

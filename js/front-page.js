@@ -1,5 +1,7 @@
 (() => {
   const originalRender = window.render;
+  let revealObserver = null;
+  let scrollHandler = null;
 
   window.render = function () {
     if (typeof page !== 'undefined' && page === 'home') {
@@ -77,6 +79,11 @@
   };
 
   function setupFrontAnimations() {
+    revealObserver?.disconnect();
+    revealObserver = null;
+    if (scrollHandler) window.removeEventListener('scroll', scrollHandler);
+    scrollHandler = null;
+
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     document.querySelectorAll('.category-section, .promo-banner, #categories').forEach(element => element.remove());
     document.querySelectorAll('button, h2').forEach(element => {
@@ -96,6 +103,7 @@
           }
         });
       }, { threshold: 0.14, rootMargin: '0px 0px -8% 0px' });
+      revealObserver = observer;
 
       document.querySelectorAll('.reveal').forEach(element => observer.observe(element));
 
@@ -120,12 +128,13 @@
         ticking = false;
       };
 
-      window.addEventListener('scroll', () => {
+      scrollHandler = () => {
         if (!ticking) {
           window.requestAnimationFrame(updateScroll);
           ticking = true;
         }
-      }, { passive: true });
+      };
+      window.addEventListener('scroll', scrollHandler, { passive: true });
       updateScroll();
     } else {
       document.querySelectorAll('.reveal').forEach(element => element.classList.add('is-visible'));

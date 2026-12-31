@@ -33,8 +33,8 @@ https://skjameerskjameer891-spec.github.io/frendsbakery/
 Before the record-level migration, Supabase stores the app data in one shared
 `app_state` record. After migration, records sync individually through
 `app_data_records`. Open **Branches & Staff**, enter a saved branch name, and
-choose **Open branch** on another device. The header shows cloud save status
-and the last save time.
+choose **Open branch** on another device. Cloud syncing runs in the background
+while local data remains available.
 
 This branch-name-only mode is public, not authentication: anyone who knows the
 branch name can access the shared data. Use Supabase Auth and row-level
@@ -56,10 +56,16 @@ This improves record-level synchronization but does not increase the Supabase
 plan's storage quota. Database records have no expiry configured. Check the
 Supabase dashboard for actual usage and plan limits.
 
+Sync runs on startup, after saved changes, and while the page is visible; network failures back off while local
+browser data remains available for retry.
+
 Branches can be renamed without changing their IDs. Permanent deletion requires
 confirmation and removes the branch's sales, expenses, and assigned staff; keep
 at least one branch. Branch creation and rename timestamps are shown in the
 branch list when available.
+
+Products can be archived and restored from the Products page. Archived products
+remain in saved data and historical reports but are excluded from new sales.
 
 On the **Sales Transactions** page, the customer filter lists only customers
 with linked sales; selecting one shows their saved details and filters their

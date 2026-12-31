@@ -30,7 +30,7 @@
     save();
     initNav();
     render();
-    toast('Branch name updated and synced across devices');
+    toast('Branch name saved locally; cloud sync pending');
   }
 
   function deleteBranch(id) {
@@ -176,6 +176,7 @@
 
   document.getElementById('branchSel')?.addEventListener('change', event => {
     localStorage.setItem(activeBranchKey, event.target.value);
+    render();
   });
   window.modifyBranch = editBranch;
   window.deleteBranch = deleteBranch;

@@ -1,7 +1,6 @@
 (() => {
   'use strict';
 
-  const originalAddProduct = window.addProduct;
   window.addProduct = function () {
     const name = document.getElementById('pn')?.value.trim();
     const cat = document.getElementById('pcat')?.value.trim() || 'General';
@@ -35,7 +34,7 @@
       tax += Number(s.tax || 0);
     });
     const net = gross - disc;
-    const exp = scoped(db.expenses).filter(e => !e.deleted).reduce((sum, e) => sum + Number(e.amount || 0), 0);
+    const exp = scoped(db.expenses || []).filter(e => !e.deleted).reduce((sum, e) => sum + Number(e.amount || 0), 0);
     const gp = net - cogs;
     return { gross, disc, tax, net, cogs, gp, exp, np: gp - exp, orders: list.length };
   };
@@ -136,41 +135,62 @@
     toast('Audit log entry deleted');
   };
 
+  let saleInProgress = false;
   window.addSale = function () {
-    const productId = document.getElementById('pid')?.value;
-    const product = db.products.find(p => String(p.id) === String(productId) && p.active);
-    const qty = Number(document.getElementById('qty')?.value);
-    if (!product) return toast('Select an active product');
-    if (!Number.isFinite(qty) || qty < 1) return toast('Enter a valid quantity');
-    if (qty > Number(product.stock)) return toast('Not enough stock. Only ' + product.stock + ' left');
+    if (saleInProgress) return;
+    saleInProgress = true;
+    const submitButton = document.getElementById('saveSaleBtn');
+    if (submitButton) submitButton.disabled = true;
+    try {
+      const productId = document.getElementById('pid')?.value;
+      const product = db.products.find(p => String(p.id) === String(productId) && p.active !== false);
+      const qty = Number(document.getElementById('qty')?.value);
+      const discount = Number(document.getElementById('disc')?.value || 0);
+      const tax = Number(document.getElementById('tax')?.value || 0);
+      if (!product) return toast('Select an active product');
+      if (!Number.isFinite(qty) || qty <= 0) return toast('Enter a valid quantity');
+      if (!Number.isFinite(product.stock) || qty > Number(product.stock)) return toast('Not enough stock. Only ' + product.stock + ' left');
+      if (!Number.isFinite(discount) || discount < 0 || !Number.isFinite(tax) || tax < 0) return toast('Enter valid discount and tax amounts');
 
-    const nameInput = document.getElementById('custName');
-    const customerName = nameInput?.value.trim();
-    let customerId = document.getElementById('cust')?.value;
-    if (customerName) {
-      let customer = db.customers.find(c => c.name.toLowerCase() === customerName.toLowerCase());
-      if (!customer) {
-        customerId = nextCustomerId();
-        customer = { id: customerId, name: customerName, phone: document.getElementById('custPhone')?.value.trim() || '' };
-        db.customers.push(customer);
-      } else {
-        customerId = customer.id;
+      const customerName = document.getElementById('custName')?.value.trim();
+      let customerId = document.getElementById('cust')?.value;
+      if (customerName) {
+        let customer = db.customers.find(c => c.name.toLowerCase() === customerName.toLowerCase());
+        if (!customer) {
+          customerId = nextCustomerId();
+          customer = { id: customerId, name: customerName, phone: document.getElementById('custPhone')?.value.trim() || '' };
+          db.customers.push(customer);
+        } else {
+          customerId = customer.id;
+        }
       }
-    }
 
-    if (!customerId) customerId = 'Walk-in';
-    const inv = 'FB-INV-' + String(db.sales.length + 1).padStart(4, '0');
-    db.sales.push({
-      id: Date.now(), inv, date: document.getElementById('sdate')?.value || today(),
-      branch: Number(document.getElementById('br')?.value || 1), customer: customerId,
-      items: [{ pid: product.id, name: product.name, qty, price: product.price, cost: product.cost }],
-      discount: Number(document.getElementById('disc')?.value || 0), tax: Number(document.getElementById('tax')?.value || 0),
-      pay: document.getElementById('pay')?.value || 'Cash', status: 'Completed', staff: 'Owner'
-    });
-    product.stock = Math.max(0, Number(product.stock) - qty);
-    db.stockMoves.push(today() + ' • ' + product.name + ' -' + qty + ' (Sale ' + inv + ')');
-    audit('Sale ' + inv + ' • Customer ' + customerId);
-    save(); toast('Sale saved ' + inv + ' for ' + customerId); show('sales');
+      if (!customerId) customerId = 'Walk-in';
+      const invoices = new Set(db.sales.map(sale => String(sale.inv)));
+      let number = db.sales.length + 1;
+      let inv = 'FB-INV-' + String(number).padStart(4, '0');
+      while (invoices.has(inv)) {
+        number++;
+        inv = 'FB-INV-' + String(number).padStart(4, '0');
+      }
+      let id = Date.now();
+      while (db.sales.some(sale => Number(sale.id) === id)) id++;
+      db.sales.push({
+        id, inv, date: document.getElementById('sdate')?.value || today(),
+        branch: Number(document.getElementById('br')?.value || 1), customer: customerId,
+        items: [{ pid: product.id, name: product.name, qty, price: product.price, cost: product.cost }],
+        discount, tax, pay: document.getElementById('pay')?.value || 'Cash', status: 'Completed', staff: 'Owner'
+      });
+      product.stock = Math.max(0, Number(product.stock) - qty);
+      db.stockMoves.push(today() + ' • ' + product.name + ' -' + qty + ' (Sale ' + inv + ')');
+      audit('Sale ' + inv + ' • Customer ' + customerId);
+      save();
+      toast('Sale saved locally: ' + inv);
+      show('sales');
+    } finally {
+      saleInProgress = false;
+      if (submitButton?.isConnected) submitButton.disabled = false;
+    }
   };
 
   const originalRender = window.render;
@@ -197,20 +217,6 @@
     if (page === 'customers') {
       document.querySelectorAll('#app button').forEach(button => {
         if (button.textContent.includes('Add Customer')) button.textContent = 'Add Customer — ID Generated Automatically';
-      });
-
-      document.querySelectorAll('#app .card').forEach(card => {
-        if (card.textContent.includes('SILVER ELIGIBLE') || card.textContent.includes('GOLD ELIGIBLE') || card.textContent.includes('PLATINUM ELIGIBLE')) {
-          const nameMatch = card.querySelector('b')?.textContent.match(/(FB-\d+)/);
-          if (!nameMatch) return;
-          const sales = db.sales.filter(s => s.customer === nameMatch[1] && s.status === 'Completed');
-          const totalsByAmount = {};
-          sales.forEach(s => { const amount = Math.round(saleNet(s)); totalsByAmount[amount] = (totalsByAmount[amount] || 0) + 1; });
-          const common = Object.entries(totalsByAmount).sort((a,b) => b[1]-a[1])[0];
-          card.querySelectorAll('p').forEach(p => { if (/ELIGIBLE|₹300|₹500|₹700/.test(p.textContent)) p.remove(); });
-          card.querySelectorAll('.bar').forEach(bar => bar.remove());
-          card.insertAdjacentHTML('beforeend', `<p><b>Lifetime purchases:</b> ${sales.length}</p><p><b>Most common purchase amount:</b> ${common ? fmt(common[0]) + ' (' + common[1] + ' purchases)' : 'No purchases yet'}</p>`);
-        }
       });
     }
 

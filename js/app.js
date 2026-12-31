@@ -17,22 +17,30 @@ function seed(){
  tickets:[],license:{plan:'Trial / Demo',status:'Active'}};
  save();
 }
-if(!db||!db.products)seed();
+if(!db||!Array.isArray(db.products))seed();
+['plans','branches','staff','customers','sales','expenses','payments','stockMoves','audit','deletedProductIds','deletedCustomerIds','deletedSaleIds','deletedExpenseIds','tickets'].forEach(key=>{
+ if(!Array.isArray(db[key]))db[key]=[];
+});
+db.products.forEach(product=>{if(product.active===undefined)product.active=true});
+db.business={name:CONFIG.BUSINESS_NAME,type:'Bakery',address:'',phone:'',gstin:'',...(db.business||{})};
+db.license={plan:'Trial / Demo',status:'Active',...(db.license||{})};
 const PAGES=[['home','🏠 Home'],['dashboard','📊 Dashboard'],['add-sale','➕ Add Sale'],['sales','🧾 Sales'],['products','🎂 Products'],['inventory','📦 Inventory'],['customers','👥 Customers'],['expenses','💸 Expenses & P&L'],['reports','📈 Reports'],['import','📥 Import / Export'],['ai','🤖 AI Assistant'],['branches','🏪 Branches & Staff'],['pricing','🏷️ Pricing'],['settings','⚙️ Settings'],['admin','🛡️ Super Admin']];
-function initNav(){$('#nav').innerHTML=PAGES.map(p=>`<button class="ghost ${page==p[0]?'active':''}" onclick="show('${p[0]}')">${p[1]}</button>`).join('');
- $('#branchSel').innerHTML='<option value="0">All Branches</option>'+db.branches.map(b=>`<option value="${escapeHtml(b.id)}">${escapeHtml(b.name)}</option>`).join('');
- $('#mode').textContent=CONFIG.SUPABASE_URL?'Mode: Supabase connected (config set)':'Mode: Local (browser saved)';}
+function initNav(){
+ const branchSelect=$('#branchSel');
+ if(branchSelect)branchSelect.innerHTML='<option value="0">All Branches</option>'+db.branches.map(b=>`<option value="${escapeHtml(b.id)}">${escapeHtml(b.name)}</option>`).join('');
+}
 function toggleTheme(){
  document.body.classList.toggle('light');
  localStorage.setItem('fb_theme',document.body.classList.contains('light')?'light':'dark');
  if($('#themeBtn'))$('#themeBtn').setAttribute('aria-pressed',document.body.classList.contains('light')?'true':'false');
 }
-function applySavedTheme(){if(localStorage.getItem('fb_theme')==='light')document.body.classList.add('light')}
+function applySavedTheme(){if(localStorage.getItem('fb_theme')==='light')document.body.classList.add('light');if($('#themeBtn'))$('#themeBtn').setAttribute('aria-pressed',document.body.classList.contains('light')?'true':'false')}
 applySavedTheme();
-function toast(m){let t=$('#toast');t.textContent=m;t.style.display='block';setTimeout(()=>t.style.display='none',2800)}
+let toastTimer;
+function toast(m){let t=$('#toast');if(!t)return;clearTimeout(toastTimer);t.textContent=m;t.style.display='block';toastTimer=setTimeout(()=>{t.style.display='none'},2800)}
 function branchId(){return +($('#branchSel')?.value||0)}
-function scoped(list){let b=branchId();return b?list.filter(x=>x.branch==b):list}
-function saleNet(s){return s.items.reduce((a,i)=>a+i.qty*i.price,0)-(+s.discount||0)+(+s.tax||0)}
+function scoped(list){let b=branchId();list=Array.isArray(list)?list:[];return b?list.filter(x=>x.branch==b):list}
+function saleNet(s){return (s.items||[]).reduce((a,i)=>a+Number(i.qty||0)*Number(i.price||0),0)-(+s.discount||0)+(+s.tax||0)}
 function totals(list){list=list.filter(s=>s.status=='Completed');let gross=0,disc=0,cogs=0,tax=0;
  list.forEach(s=>{s.items.forEach(i=>{gross+=i.qty*i.price;cogs+=i.qty*i.cost});disc+=+s.discount||0;tax+=+s.tax||0});
  let net=gross-disc+tax,exp=scoped(db.expenses).filter(e=>!e.deleted).reduce((a,e)=>a+ +e.amount,0);
@@ -45,7 +53,9 @@ function render(){let t=totals(scoped(db.sales)),tt=totals(scoped(db.sales).filt
   <button onclick="show('dashboard')">Open Dashboard</button> <button class="ghost" onclick="show('add-sale')">Add Today's Sale</button> <button class="ghost" onclick="show('pricing')">See Pricing ₹299+</button></div>
   <div class="grid">${card('Today Sales',fmt(tt.net),tt.orders+' orders')}${card('Total Net Sales',fmt(t.net))}${card('Net Profit',fmt(t.np))}${card('Low Stock Items',db.products.filter(x=>x.stock<=x.min).length,'need restock')}</div>
   <div class="card"><h3>Features</h3><p>✔ Daily / Weekly / Monthly / Yearly / Custom reports &nbsp; ✔ Multi-branch &nbsp; ✔ GST summary &nbsp; ✔ CSV import/export &nbsp; ✔ AI assistant & predictions &nbsp; ✔ Manual UPI license verification &nbsp; ✔ Customer loyalty tiers</p></div>`}
- else if(page=='dashboard'){let days=[...Array(7)].map((_,i)=>dAgo(6-i));let vals=days.map(d=>totals(scoped(db.sales).filter(s=>s.date==d)).net);let mx=Math.max(...vals,1);
+ else if(page=='dashboard'){let days=[...Array(7)].map((_,i)=>dAgo(6-i)),dailySales=new Map(days.map(day=>[day,[]]));
+  scoped(db.sales).forEach(s=>{if(dailySales.has(s.date))dailySales.get(s.date).push(s)});
+  let vals=days.map(d=>totals(dailySales.get(d)).net);let mx=Math.max(...vals,1);
   let yest=totals(scoped(db.sales).filter(s=>s.date==dAgo(1))).net;
   $('#app').innerHTML=`<h2>📊 Dashboard Overview</h2><div class="grid">
   ${card('Today Sales',fmt(tt.net),'Yesterday: '+fmt(yest))}${card('Total Net Sales',fmt(t.net),t.orders+' orders')}
@@ -64,7 +74,7 @@ function render(){let t=totals(scoped(db.sales)),tt=totals(scoped(db.sales).filt
   <div><label>Discount ₹</label><input id="disc" type="number" value="0" min="0"></div>
   <div><label>Tax / GST ₹</label><input id="tax" type="number" value="0" min="0"></div>
   <div><label>Payment Method</label><select id="pay"><option>Cash</option><option>UPI</option><option>Card</option><option>Bank Transfer</option><option>Credit</option></select></div></div>
-  <button onclick="addSale()">💾 Save Sale (stock auto-deduct)</button></div>
+  <button id="saveSaleBtn" onclick="addSale()">💾 Save Sale (stock auto-deduct)</button></div>
   <div class="card"><h3>Quick tip</h3><p class="muted">For loyalty: ₹300–499 counts Silver only, ₹500–699 Gold only, ₹700+ Platinum only. A ₹749 cake alone makes Platinum progress.</p></div>`}
  else if(page=='sales'){$('#app').innerHTML=`<h2>🧾 Sales Transactions</h2>
   <div class="row"><input id="salesSearch" placeholder="🔍 Search invoice / customer / product" oninput="filterSales()">
@@ -74,16 +84,21 @@ function render(){let t=totals(scoped(db.sales)),tt=totals(scoped(db.sales).filt
   <div id="selectedCustomerInfo"></div>
   <div class="card"><table><tr><th>Invoice</th><th>Date</th><th>Product</th><th>Customer</th><th>Amount</th><th>Pay</th><th>Status</th><th>Action</th></tr>
   <tbody id="st">${salesRows(scoped(db.sales))}</tbody></table></div>`}
- else if(page=='products'){$('#app').innerHTML=`<h2>🎂 Products</h2><div class="card"><h3>Add Product</h3><div class="row">
+ else if(page=='products'){const salesByProduct=new Map();
+  db.sales.filter(s=>s.status=='Completed').forEach(s=>(s.items||[]).forEach(i=>{
+   const key=String(i.pid),summary=salesByProduct.get(key)||{qty:0,revenue:0};
+   summary.qty+=Number(i.qty||0);summary.revenue+=Number(i.qty||0)*Number(i.price||0);salesByProduct.set(key,summary);
+  }));
+  $('#app').innerHTML=`<h2>🎂 Products</h2><div class="card"><h3>Add Product</h3><div class="row">
   <input id="pn" placeholder="Product name"><input id="pcat" placeholder="Category (Cakes/Bread...)">
   <input id="pc" type="number" placeholder="Cost price ₹"><input id="pp" type="number" placeholder="Selling price ₹">
   <input id="ps" type="number" placeholder="Opening stock"><input id="pmin" type="number" placeholder="Min stock alert" value="5"></div>
   <button onclick="addProduct()">Add Product</button></div>
-  <div class="grid">${db.products.map(p=>{let sold=db.sales.filter(s=>s.status=='Completed').flatMap(s=>s.items).filter(i=>i.pid==p.id);let qty=sold.reduce((a,i)=>a+i.qty,0);let rev=sold.reduce((a,i)=>a+i.qty*i.price,0);
-   return `<div class="card"><b>${p.name}</b> <span class="badge">${p.sku}</span><p class="muted">${p.cat} • GST ${p.tax}%</p>
+  <div class="grid">${db.products.map(p=>{const summary=salesByProduct.get(String(p.id))||{qty:0,revenue:0};
+   return `<div class="card"><b>${p.name}</b> <span class="badge">${p.sku}</span> ${p.active===false?'<span class="badge">Archived</span>':''}<p class="muted">${p.cat} • GST ${p.tax}%</p>
    <p>Cost ${fmt(p.cost)} | Price <b>${fmt(p.price)}</b> | Margin ${fmt(p.price-p.cost)}</p>
-   <p>Stock: <b class="${p.stock<=p.min?'warn':''}">${p.stock} ${p.unit}</b> • Sold: ${qty} • Revenue: ${fmt(rev)}</p>
-   <button class="ghost" onclick="editPrice(${p.id})">Edit Price</button> <button class="ghost" onclick="delProduct(${p.id})">Archive/Delete</button></div>`}).join('')}</div>`}
+   <p>Stock: <b class="${p.stock<=p.min?'warn':''}">${p.stock} ${p.unit}</b> • Sold: ${summary.qty} • Revenue: ${fmt(summary.revenue)}</p>
+   <button class="ghost" onclick="editPrice(${p.id})">Edit Price</button> <button class="ghost" onclick="${p.active===false?'restoreProduct':'delProduct'}(${p.id})">${p.active===false?'Restore':'Archive'}</button></div>`}).join('')}</div>`}
  else if(page=='inventory'){$('#app').innerHTML=`<h2>📦 Inventory</h2>
   ${db.products.map(p=>`<div class="card"><b>${p.name}</b> — Stock <b>${p.stock}</b> / Min ${p.min}
   <div class="bar"><i style="width:${Math.min(100,p.stock/Math.max(p.min*4,1)*100)}%"></i></div>
@@ -206,40 +221,67 @@ function addProduct(){const name=$('#pn')?.value.trim();
  audit('Product added '+name);
  save();render();toast('Product added — visible in sales and reports');
 }
-function editPrice(id){let p=db.products.find(x=>x.id==id);let v=prompt('New selling price for '+p.name,p.price);if(v!==null&&+v>=0){p.price=+v;save();render();toast('Price updated (old sales keep old price)')}}
+function editPrice(id){let p=db.products.find(x=>x.id==id);if(!p)return toast('Product not found');let v=prompt('New selling price for '+p.name,p.price);if(v===null)return;if(v.trim()===''||!Number.isFinite(Number(v))||Number(v)<0)return toast('Enter a valid selling price');p.price=Number(v);save();render();toast('Price updated (old sales keep old price)')}
 function delProduct(id){if(confirm('Archive this product? Past sales stay safe.')){let p=db.products.find(x=>x.id==id);if(p)p.active=false;save();render();toast('Product archived; historical data preserved')}}
 function stock(id,n,reason){let p=db.products.find(x=>x.id==id);p.stock=Math.max(0,p.stock+n);
  db.stockMoves.push(today()+' • '+p.name+' '+(n>0?'+':'')+n+' ('+reason+')');save();render();toast(p.name+' stock: '+p.stock)}
 function addCustomer(){let name=$('#cn').value.trim();if(!name)return toast('Enter customer name');
  let id='FB-'+String(db.customers.length+1).padStart(5,'0');db.customers.push({id,name,phone:$('#cp').value});save();render();toast('✔ Customer created '+id)}
-function addExpense(){let amt=+$('#ea').value;if(!amt)return toast('Enter amount');
+function addExpense(){let amt=Number($('#ea')?.value);if(!Number.isFinite(amt)||amt<=0)return toast('Enter a valid expense amount');
  db.expenses.push({id:Date.now(),date:today(),cat:$('#ec').value,amount:amt,branch:branchId()||1,note:$('#en').value});save();render();toast('Expense added')}
 function delExpense(id){let e=db.expenses.find(x=>x.id==id);if(e)e.deleted=true;save();render();toast('Expense archived; history preserved')}
 function addBranch(){let n=$('#bn').value.trim();if(!n)return toast('Enter branch name');
  n=n.replace(/\s+/g,' ');if(n.length>80)return toast('Branch name must be 80 characters or fewer');
  if(db.branches.some(b=>b.name.trim().toLowerCase()===n.toLowerCase()))return toast('Branch already exists');
- db.branches.push({id:Date.now(),name:n,createdAt:new Date().toISOString()});audit('Branch added '+n);save();initNav();render();toast('Branch added and synced across devices')}
+ db.branches.push({id:Date.now(),name:n,createdAt:new Date().toISOString()});audit('Branch added '+n);save();initNav();render();toast('Branch saved locally; cloud sync pending')}
 function addStaff(){let n=$('#sn').value.trim();if(!n)return toast('Enter staff name');
  const branch=db.branches.find(item=>String(item.id)===String(branchId()));
  const staffBranch=branch?.name||'All';
- db.staff.push({name:n,role:$('#sr').value,branch:staffBranch,createdAt:new Date().toISOString()});audit('Staff added '+n+' to '+staffBranch);save();render();toast('Staff added and synced across devices')}
+ db.staff.push({name:n,role:$('#sr').value,branch:staffBranch,createdAt:new Date().toISOString()});audit('Staff added '+n+' to '+staffBranch);save();render();toast('Staff saved locally; cloud sync pending')}
 function customReport(){let f=$('#from').value,to=$('#to').value;
  let list=scoped(db.sales).filter(s=>(!f||s.date>=f)&&(!to||s.date<=to));let x=totals(list);
  $('#rep').innerHTML=`<div class="card"><p>Period: ${f||'Start'} → ${to||'Today'}<br>Orders: ${x.orders}<br>Gross: ${fmt(x.gross)} | Discounts: ${fmt(x.disc)}<br><b>Net Sales: ${fmt(x.net)}</b><br>COGS: ${fmt(x.cogs)} | <b>Gross Profit: ${fmt(x.gp)}</b></p></div>`}
-function download(c,n,type='text/csv'){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([c],{type}));a.download=n;a.click()}
-function exportCSV(){download('Invoice,Date,Branch,Customer,Product,Qty,Amount,Discount,Payment,Status\n'+
- db.sales.map(s=>[s.inv,s.date,s.branch,s.customer,'"'+s.items.map(i=>i.name).join(';')+'"',s.items.reduce((a,i)=>a+i.qty,0),saleNet(s),s.discount,s.pay,s.status].join(',')).join('\n'),'friends-bakery-sales.csv');toast('Sales exported')}
-function exportProducts(){download('Name,SKU,Category,Cost,Price,Stock,MinStock\n'+db.products.map(p=>[p.name,p.sku,p.cat,p.cost,p.price,p.stock,p.min].join(',')).join('\n'),'products.csv')}
+function csvCell(value){const text=String(value??'');return /[",\r\n]/.test(text)?'"'+text.replace(/"/g,'""')+'"':text}
+function download(c,n,type='text/csv'){let a=document.createElement('a'),url=URL.createObjectURL(new Blob([c],{type}));a.href=url;a.download=n;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+function exportCSV(){download([['Invoice','Date','Branch','Customer','Product','Qty','Amount','Discount','Payment','Status'],...db.sales.map(s=>[s.inv,s.date,s.branch,s.customer,(s.items||[]).map(i=>i.name).join(';'),(s.items||[]).reduce((a,i)=>a+Number(i.qty||0),0),saleNet(s),s.discount,s.pay,s.status])].map(row=>row.map(csvCell).join(',')).join('\r\n'),'friends-bakery-sales.csv');toast('Sales exported')}
+function exportProducts(){download([['Name','SKU','Category','Cost','Price','Stock','MinStock'],...db.products.map(p=>[p.name,p.sku,p.cat,p.cost,p.price,p.stock,p.min])].map(row=>row.map(csvCell).join(',')).join('\r\n'),'products.csv')}
 function backup(){download(JSON.stringify(db,null,2),'friends-bakery-backup.json','application/json')}
 function downloadTemplate(){download('date,product,qty,price,cost,payment,customer\n'+today()+',Veg Puff,10,25,12,UPI,FB-00001\n'+today()+',Chocolate Cake 500g,1,399,220,Cash,FB-00002','sales-import-template.csv')}
-function importCSV(e){let f=e.target.files[0];if(!f)return;f.text().then(txt=>{
- let lines=txt.trim().split(/\r?\n/).slice(1),ok=0,errs=[];
- lines.forEach((l,i)=>{let c=l.split(',').map(x=>x.trim());
-  if(c.length<7||isNaN(+c[2])||isNaN(+c[3])){errs.push('Row '+(i+2)+': invalid data');return}
-  let inv='IMP-'+Date.now()+'-'+i;if(db.sales.some(s=>s.inv==inv)){errs.push('Row '+(i+2)+': duplicate');return}
-  db.sales.push({id:Date.now()+i,inv,date:c[0],branch:1,customer:c[6],items:[{pid:0,name:c[1],qty:+c[2],price:+c[3],cost:+c[4]||0}],discount:0,tax:0,pay:c[5],status:'Completed'});ok++});
- audit('CSV import: '+ok+' rows');save();
- $('#imp').innerHTML=`<div class="card"><p class="ok">✔ Imported ${ok} rows</p>${errs.length?'<p class="bad">'+errs.join('<br>')+'</p>':'<p>No errors</p>'}</div>`})}
+function parseCSV(text){
+ const rows=[];let row=[],cell='',quoted=false;
+ for(let i=0;i<text.length;i++){
+  const char=text[i];
+  if(quoted){if(char==='"'&&text[i+1]==='"'){cell+='"';i++}else if(char==='"')quoted=false;else cell+=char;continue}
+  if(char==='"'&&cell===''){quoted=true;continue}
+  if(char===','){row.push(cell.trim());cell='';continue}
+  if(char==='\n'||char==='\r'){if(char==='\r'&&text[i+1]==='\n')i++;row.push(cell.trim());if(row.some(value=>value!==''))rows.push(row);row=[];cell='';continue}
+  cell+=char;
+ }
+ if(quoted)throw new Error('CSV contains an unclosed quoted field');
+ row.push(cell.trim());if(row.some(value=>value!==''))rows.push(row);
+ return rows;
+}
+async function importCSV(e){
+ const input=e.currentTarget,file=input.files?.[0];if(!file)return;
+ const output=$('#imp');input.disabled=true;if(output)output.textContent='Reading CSV…';
+ try{
+  const rows=parseCSV(await file.text()).slice(1),errors=[],now=Date.now();let imported=0;
+  rows.forEach((columns,index)=>{
+   const [date,name,qtyText,priceText,costText,payment,customer]=columns;
+   const qty=Number(qtyText),price=Number(priceText),cost=Number(costText||0),rowNumber=index+2;
+   if(columns.length<7||!date||!name||!Number.isFinite(qty)||qty<=0||!Number.isFinite(price)||price<0||!Number.isFinite(cost)||cost<0){errors.push('Row '+rowNumber+': invalid date, product, quantity, price, or cost');return}
+   const inv='IMP-'+now+'-'+index;
+   if(db.sales.some(s=>s.inv===inv)){errors.push('Row '+rowNumber+': duplicate invoice');return}
+   db.sales.push({id:now+index,inv,date,branch:1,customer:customer||'Walk-in',items:[{pid:0,name,qty,price,cost}],discount:0,tax:0,pay:payment||'Cash',status:'Completed'});imported++;
+  });
+  if(imported){audit('CSV import: '+imported+' rows');save()}
+  if(output)output.innerHTML=`<div class="card"><p class="${imported?'ok':'muted'}">${imported?'Imported '+imported+' rows':'No valid sales were imported'}</p>${errors.length?'<p class="bad">'+errors.map(escapeHtml).join('<br>')+'</p>':'<p>No errors</p>'}</div>`;
+ }catch(error){
+  console.error('CSV import failed.',error);
+  if(output)output.innerHTML='<div class="card"><p class="bad">CSV import failed. Check the file format and try again.</p></div>';
+  toast('CSV import failed; no rows were saved');
+ }finally{input.disabled=false;input.value=''}
+}
 function recommendations(){let r=[],low=db.products.filter(p=>p.stock<=p.min);
  if(low.length)r.push('Restock soon: '+low.map(p=>p.name+' ('+p.stock+' left)').join(', ')+'.');
  let top=topProducts()[0];if(top)r.push(top[0]+' is your best seller ('+top[1]+' sold). Keep extra stock for weekends.');
@@ -250,13 +292,13 @@ function askAI(){let q=$('#q').value.toLowerCase(),t=totals(db.sales),ans='';
  let month=today().slice(0,7),mt=totals(db.sales.filter(s=>s.date.startsWith(month)));
  if(q.includes('today'))ans='Today sales: <b>'+fmt(totals(db.sales.filter(s=>s.date==today())).net)+'</b>';
  else if(q.includes('profit'))ans='This month gross profit: <b>'+fmt(mt.gp)+'</b> • All-time net profit: <b>'+fmt(t.np)+'</b>';
- else if(q.includes('best')||q.includes('most')||q.includes('sell')){let b=topProducts()[0];ans='Best selling product: <b>'+b[0]+'</b> ('+b[1]+' units)'}
+ else if(q.includes('best')||q.includes('most')||q.includes('sell')){let b=topProducts()[0];ans=b?'Best selling product: <b>'+escapeHtml(b[0])+'</b> ('+b[1]+' units)':'No completed product sales yet.'}
  else if(q.includes('restock')||q.includes('stock'))ans='Restock needed: <b>'+(db.products.filter(p=>p.stock<=p.min).map(p=>p.name).join(', ')||'Nothing — all stock OK')+'</b>';
  else if(q.includes('predict')||q.includes('next month')){let days=new Set(db.sales.map(s=>s.date)).size||1;ans='Next month estimate: <b>'+fmt(t.net/days*30)+'</b> (average of '+days+' selling days × 30). Estimate only, not guaranteed.'}
  else if(q.includes('branch'))ans=db.branches.map(b=>escapeHtml(b.name)+': <b>'+fmt(totals(db.sales.filter(s=>s.branch==b.id)).net)+'</b>').join('<br>');
- else if(q.includes('expense')){let m={};db.expenses.forEach(e=>m[e.cat]=(m[e.cat]||0)+ +e.amount);let b=Object.entries(m).sort((a,b)=>b[1]-a[1])[0];ans='Biggest expense: <b>'+b[0]+' '+fmt(b[1])+'</b>'}
+ else if(q.includes('expense')){let m={};db.expenses.forEach(e=>m[e.cat]=(m[e.cat]||0)+ +e.amount);let b=Object.entries(m).sort((a,b)=>b[1]-a[1])[0];ans=b?'Biggest expense: <b>'+escapeHtml(b[0])+' '+fmt(b[1])+'</b>':'No expenses recorded yet.'}
  else if(q.includes('suggest')||q.includes('increase'))ans=recommendations().join('<br>• ');
- else if(q.includes('best day')||q.includes('highest')){let m={};db.sales.forEach(s=>m[s.date]=(m[s.date]||0)+saleNet(s));let b=Object.entries(m).sort((a,b)=>b[1]-a[1])[0];ans='Highest sales day: <b>'+b[0]+' — '+fmt(b[1])+'</b>'}
+ else if(q.includes('best day')||q.includes('highest')){let m={};db.sales.forEach(s=>m[s.date]=(m[s.date]||0)+saleNet(s));let b=Object.entries(m).sort((a,b)=>b[1]-a[1])[0];ans=b?'Highest sales day: <b>'+escapeHtml(b[0])+' — '+fmt(b[1])+'</b>':'No sales have been recorded yet.'}
  else ans='Total net sales <b>'+fmt(t.net)+'</b>, orders '+t.orders+', net profit <b>'+fmt(t.np)+'</b>. Try asking: "sales today", "best product", "predict next month".';
  $('#ans').innerHTML='<div class="card">'+ans+'</div>'}
 function selectPlan(name,amt){$('#paybox').innerHTML=`<h3>${name} — ${fmt(amt)} one-time</h3>

@@ -5,11 +5,17 @@ const drawerItems = [
   ['license','License'],['pricing','Pricing'],['settings','Settings'],['admin','Super Admin']
 ];
 
+let bodyOverflowBeforeDrawer = '';
+
 function openMenu(){
   const drawer=document.getElementById('drawer');
   const overlay=document.getElementById('drawerOverlay');
   const btn=document.getElementById('menuBtn');
-  if(!drawer||!overlay||!btn)return;
+  if(!drawer||!overlay||!btn||drawer.classList.contains('open'))return;
+  const navigation=drawer.querySelector('nav');
+  if(navigation)navigation.scrollTop=0;
+  bodyOverflowBeforeDrawer=document.body.style.overflow;
+  drawer.removeAttribute('inert');
   drawer.classList.add('open'); overlay.classList.add('open');
   drawer.setAttribute('aria-hidden','false'); btn.setAttribute('aria-expanded','true');
   document.body.style.overflow='hidden';
@@ -19,10 +25,11 @@ function closeMenu(){
   const drawer=document.getElementById('drawer');
   const overlay=document.getElementById('drawerOverlay');
   const btn=document.getElementById('menuBtn');
-  if(!drawer||!overlay||!btn)return;
+  if(!drawer||!overlay||!btn||!drawer.classList.contains('open'))return;
   drawer.classList.remove('open'); overlay.classList.remove('open');
   drawer.setAttribute('aria-hidden','true'); btn.setAttribute('aria-expanded','false');
-  document.body.style.overflow='';
+  drawer.setAttribute('inert','');
+  document.body.style.overflow=bodyOverflowBeforeDrawer;
   btn.focus();
 }
 function updateDrawerActive(){
@@ -48,6 +55,6 @@ function initDrawer(){
   updateDrawerActive();
 }
 
-document.addEventListener('keydown',event=>{if(event.key==='Escape')closeMenu()});
+document.addEventListener('keydown',event=>{if(event.key==='Escape'&&document.getElementById('drawer')?.classList.contains('open'))closeMenu()});
 document.addEventListener('pointerdown',event=>{const drawer=document.getElementById('drawer');if(event.target instanceof Element&&drawer?.classList.contains('open')&&!drawer.contains(event.target)&&!event.target.closest('#menuBtn'))closeMenu();});
 initDrawer();
