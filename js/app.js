@@ -166,9 +166,9 @@ function render(){let t=totals(scoped(db.sales)),tt=totals(scoped(db.sales).filt
   <input id="ea" type="number" placeholder="Amount ₹"><input id="en" placeholder="Note"></div>
   <button onclick="addExpense()">Add Expense</button></div>
   <div class="card"><h3>Profit & Loss (all time, selected branch)</h3>
-  <p>Gross Sales: ${fmt(t.gross)}<br>Less Discounts: -${fmt(t.disc)}<br>Tax Collected: ${fmt(t.tax)}<br><b>Net Sales: ${fmt(t.net)}</b><br>
-  Cost of Goods Sold: -${fmt(t.cogs)}<br><b>Gross Profit: ${fmt(t.gp)}</b><br>Operating Expenses: -${fmt(t.exp)}<br>
-  <b>Net Profit: ${fmt(t.np)} (${t.net?(t.np/t.net*100).toFixed(1):0}% margin)</b></p>
+  <div class="pnl-summary"><p>Gross Sales: ${fmt(t.gross)}</p><p>Less Discounts: -${fmt(t.disc)}</p><p>Tax Collected: ${fmt(t.tax)}</p>
+  <p><b>Net Sales: ${fmt(t.net)}</b></p><p>Cost of Goods Sold: -${fmt(t.cogs)}</p><p><b>Gross Profit: ${fmt(t.gp)}</b></p>
+  <p>Operating Expenses: -${fmt(t.exp)}</p><p><b>Net Profit: ${fmt(t.np)} (${t.net?(t.np/t.net*100).toFixed(1):0}% margin)</b></p></div>
   <p class="muted">GST summary: tax collected ${fmt(t.tax)}. Internal report only, not official GST filing.</p></div>
   ${scoped(db.expenses).slice().reverse().map(e=>`<div class="card">${e.date} • <b>${e.cat}</b> • ${fmt(e.amount)} <span class="muted">${e.note||''}</span>
   <button class="ghost" onclick="delExpense(${e.id})">Delete</button></div>`).join('')}`}
