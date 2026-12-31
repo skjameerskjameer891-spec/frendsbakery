@@ -228,7 +228,12 @@
   window.show = function (nextPage) {
     page = nextPage;
     const drawerNav = document.getElementById('drawerNav');
-    if (drawerNav) drawerNav.querySelectorAll('button').forEach(button => button.classList.toggle('active', button.textContent.trim() === (PAGES.find(p => p[0] === page)?.[1] || '')));
+    if (drawerNav) drawerNav.querySelectorAll('button[data-page]').forEach(button => {
+      const active = button.dataset.page === page;
+      button.classList.toggle('active', active);
+      if (active) button.setAttribute('aria-current', 'page');
+      else button.removeAttribute('aria-current');
+    });
     const branch = document.getElementById('branchSel');
     if (branch && branch.options.length === 0) branch.innerHTML = '<option value="0">All Branches</option>' + db.branches.map(b => `<option value="${b.id}">${b.name}</option>`).join('');
     window.render();

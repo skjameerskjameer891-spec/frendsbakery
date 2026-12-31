@@ -2,7 +2,7 @@ const drawerItems = [
   ['home','Home'],['dashboard','Dashboard'],['add-sale','Add Sale'],['sales','Sales'],['products','Products'],
   ['inventory','Inventory'],['customers','Customers'],['expenses','Expenses'],['reports','Reports'],
   ['import','Import/Export'],['ai','AI Assistant'],['branches','Branches'],
-  ['pricing','Pricing'],['settings','Settings'],['admin','Super Admin']
+  ['license','License'],['pricing','Pricing'],['settings','Settings'],['admin','Super Admin']
 ];
 
 function openMenu(){
@@ -25,7 +25,16 @@ function closeMenu(){
   document.body.style.overflow='';
   btn.focus();
 }
-function drawerShow(nextPage){closeMenu(); if(typeof show==='function')show(nextPage);}
+function updateDrawerActive(){
+  const activePage=typeof page==='undefined'?'home':page;
+  document.querySelectorAll('#drawerNav button[data-page]').forEach(button=>{
+    const active=button.dataset.page===activePage;
+    button.classList.toggle('active',active);
+    if(active)button.setAttribute('aria-current','page');
+    else button.removeAttribute('aria-current');
+  });
+}
+function drawerShow(nextPage){closeMenu(); if(typeof show==='function')show(nextPage); updateDrawerActive();}
 
 function initDrawer(){
   const menuBtn=document.getElementById('menuBtn');
@@ -35,7 +44,8 @@ function initDrawer(){
 
   menuBtn.onclick=(event)=>{event.preventDefault(); event.stopPropagation(); const drawer=document.getElementById('drawer'); drawer?.classList.contains('open')?closeMenu():openMenu();};
   overlay.onclick=closeMenu;
-  drawerNav.innerHTML=drawerItems.map(([nextPage,label])=>`<button type="button" onclick="drawerShow('${nextPage}')">${label}</button>`).join('');
+  drawerNav.innerHTML=drawerItems.map(([nextPage,label])=>`<button type="button" data-page="${nextPage}" onclick="drawerShow('${nextPage}')">${label}</button>`).join('');
+  updateDrawerActive();
 }
 
 document.addEventListener('keydown',event=>{if(event.key==='Escape')closeMenu()});

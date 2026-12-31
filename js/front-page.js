@@ -5,17 +5,16 @@
     if (typeof page !== 'undefined' && page === 'home') {
       document.getElementById('app').innerHTML = `
         <div id="scrollProgress" class="scroll-progress" aria-hidden="true"></div>
-        <section class="front-hero reveal-hero" aria-label="Friends Bakery">
-          <div class="hero-media parallax-media">
-            <img src="images/bakery-celebration.jpg?v=645e09f" alt="Fresh chocolate celebration cake" width="1600" height="900" loading="lazy">
-          </div>
-          <div class="hero-shade"></div>
+        <section class="front-hero reveal-hero" aria-label="Friends Bakery introduction">
           <div class="hero-copy">
             <p class="hero-kicker hero-sequence">Premium bakery</p>
             <h1 class="hero-sequence">Friends <span>Bakery</span></h1>
             <h2 class="hero-sequence">Sales Analytics</h2>
             <div class="hero-divider hero-sequence"></div>
             <p class="hero-tagline hero-sequence">Fresh • Tasty • Trusted</p>
+          </div>
+          <div class="hero-media">
+            <img src="images/bakery-celebration.jpg?v=645e09f" alt="Friends Bakery chocolate celebration cake" width="1600" height="900" fetchpriority="high" decoding="async">
           </div>
         </section>
 
