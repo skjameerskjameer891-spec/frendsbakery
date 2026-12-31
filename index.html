@@ -8,7 +8,7 @@
  <title>Friends Bakery Sales Analytics</title>
  <link rel="manifest" href="manifest.webmanifest">
  <link rel="stylesheet" href="css/style.css">
- <link rel="stylesheet" href="css/front.css?v=brand-only-header-v1">
+ <link rel="stylesheet" href="css/front.css?v=audit-delete-v1">
 </head>
 <body>
 <a class="skip-link" href="#app">Skip to main content</a>
@@ -16,10 +16,10 @@
  <button id="menuBtn" class="menu-btn" type="button" aria-label="Open menu" aria-controls="drawer" aria-expanded="false">☰</button>
  <div class="brand"><span class="brand-gold">Friends Bakery</span></div>
  <div class="head-btns">
+  <button id="adminHeaderBtn" type="button" onclick="show('admin')">Super Admin</button>
   <label class="sr-only" for="branchSel">Branch</label>
   <select id="branchSel" aria-label="Select branch" onchange="localStorage.setItem('fb_active_branch_id',this.value);render()"></select>
   <button class="ghost theme-btn" id="themeBtn" type="button" onclick="toggleTheme()" aria-label="Toggle color theme">🌙</button>
-  <button type="button" onclick="show('admin')">Super Admin</button>
  </div>
 </header>
 <div id="drawerOverlay" class="drawer-overlay" onclick="closeMenu()"></div>
@@ -34,9 +34,9 @@
 <script src="js/safe.js"></script>
 <script src="js/clean-start.js"></script>
 <script src="js/nav-shim.js"></script>
-<script src="js/app.js?v=sale-delete-v1"></script>
+<script src="js/app.js?v=audit-delete-v1"></script>
 <script src="js/branch-access.js?v=branch-access-v2"></script>
-<script src="js/site-fixes.js?v=drawer-scroll-v1"></script>
+<script src="js/site-fixes.js?v=audit-delete-v1"></script>
 <script src="js/cross-device-sync.js?v=cross-device-v7"></script>
 <script src="js/loyalty.js"></script>
 <script src="js/drawer.js?v=drawer-scroll-v1"></script>

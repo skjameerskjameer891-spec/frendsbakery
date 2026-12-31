@@ -125,6 +125,17 @@
     toast('Sale deleted' + (restoreStock ? '; stock restored' : ''));
   };
 
+  window.deleteAuditEntry = function (index) {
+    const auditIndex = Number(index);
+    if (!Number.isInteger(auditIndex) || auditIndex < 0 || auditIndex >= db.audit.length) return toast('Audit entry not found');
+    const entry = db.audit[auditIndex];
+    if (!confirm(`Delete this audit log entry?\n\n${entry}`)) return;
+    db.audit.splice(auditIndex, 1);
+    save();
+    render();
+    toast('Audit log entry deleted');
+  };
+
   window.addSale = function () {
     const productId = document.getElementById('pid')?.value;
     const product = db.products.find(p => String(p.id) === String(productId) && p.active);
@@ -241,9 +252,10 @@
   };
 
   document.addEventListener('click', event => {
-    const button = event.target instanceof Element ? event.target.closest('[data-delete-customer-id], [data-delete-sale-invoice]') : null;
+    const button = event.target instanceof Element ? event.target.closest('[data-delete-customer-id], [data-delete-sale-invoice], [data-delete-audit-index]') : null;
     if (!button) return;
     if (button.hasAttribute('data-delete-sale-invoice')) window.deleteSale(button.dataset.deleteSaleInvoice);
+    else if (button.hasAttribute('data-delete-audit-index')) window.deleteAuditEntry(button.dataset.deleteAuditIndex);
     else window.deleteCustomerData(button.dataset.deleteCustomerId);
   });
 })();

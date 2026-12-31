@@ -169,7 +169,7 @@ function render(){let t=totals(scoped(db.sales)),tt=totals(scoped(db.sales).filt
   ${p.status=='Pending Verification'?`<button onclick="verifyPay(${i},true)">✔ Approve & Activate</button> <button class="ghost" onclick="verifyPay(${i},false)">Reject</button>`:''}</p>`).join('')||'<p class="muted">No payment submissions yet. Submit one from License page.</p>'}</div>
   <div class="card"><h3>🏷️ Edit Plan Prices</h3>${db.plans.map((pl,i)=>`<p>${pl.name} ₹ <input type="number" value="${pl.price}" style="width:130px;display:inline-block" onchange="db.plans[${i}].price=+this.value;save();toast('${pl.name} price updated')"></p>`).join('')}</div>
   <div class="card"><h3>🎫 Support Tickets</h3>${db.tickets.map(tk=>`<p><b>${tk.subject}</b> — ${tk.msg} <span class="badge">${tk.status}</span></p>`).join('')}</div>
-  <div class="card"><h3>📜 Audit Log</h3>${db.audit.slice(-12).reverse().map(a=>`<p class="muted">${a}</p>`).join('')||'<p class="muted">Actions will be logged here.</p>'}</div>`}
+  <div class="card"><h3>📜 Audit Log</h3>${db.audit.map((entry,index)=>({entry,index})).slice(-12).reverse().map(({entry,index})=>`<p class="audit-entry muted"><span class="audit-message">${escapeHtml(entry)}</span><button class="ghost" type="button" data-delete-audit-index="${index}" aria-label="Delete audit log entry">Delete</button></p>`).join('')||'<p class="muted">Actions will be logged here.</p>'}</div>`}
 }
 function audit(m){db.audit.push(new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})+' — '+m)}
 function topProducts(){let m={};db.sales.filter(s=>s.status=='Completed').forEach(s=>s.items.forEach(i=>m[i.name]=(m[i.name]||0)+i.qty));return Object.entries(m).sort((a,b)=>b[1]-a[1])}
