@@ -13,6 +13,7 @@ function openMenu(){
   drawer.classList.add('open'); overlay.classList.add('open');
   drawer.setAttribute('aria-hidden','false'); btn.setAttribute('aria-expanded','true');
   document.body.style.overflow='hidden';
+  document.querySelector('.drawer-head button')?.focus();
 }
 function closeMenu(){
   const drawer=document.getElementById('drawer');
@@ -22,6 +23,7 @@ function closeMenu(){
   drawer.classList.remove('open'); overlay.classList.remove('open');
   drawer.setAttribute('aria-hidden','true'); btn.setAttribute('aria-expanded','false');
   document.body.style.overflow='';
+  btn.focus();
 }
 function drawerShow(nextPage){closeMenu(); if(typeof show==='function')show(nextPage);}
 
@@ -31,13 +33,11 @@ function initDrawer(){
   const drawerNav=document.getElementById('drawerNav');
   if(!menuBtn||!overlay||!drawerNav)return;
 
-  menuBtn.onclick=(event)=>{event.preventEvent?.(); event.stopPropagation(); const drawer=document.getElementById('drawer'); drawer?.classList.contains('open')?closeMenu():openMenu();};
-  menuBtn.addEventListener('touchstart',()=>{}, {passive:true});
+  menuBtn.onclick=(event)=>{event.preventDefault(); event.stopPropagation(); const drawer=document.getElementById('drawer'); drawer?.classList.contains('open')?closeMenu():openMenu();};
   overlay.onclick=closeMenu;
   drawerNav.innerHTML=drawerItems.map(([nextPage,label])=>`<button type="button" onclick="drawerShow('${nextPage}')">${label}</button>`).join('');
-  document.queryListener?.remove?.();
 }
 
 document.addEventListener('keydown',event=>{if(event.key==='Escape')closeMenu()});
-document.addEventListener('pointerdown',event=>{const drawer=document.getElementById('drawer'); if(drawer?.classList.contains('open')&&!drawer.contains(event.target)&&!event.target.closest('#menuBtn'))closeMenu();});
+document.addEventListener('pointerdown',event=>{const drawer=document.getElementById('drawer');if(event.target instanceof Element&&drawer?.classList.contains('open')&&!drawer.contains(event.target)&&!event.target.closest('#menuBtn'))closeMenu();});
 initDrawer();

@@ -8,21 +8,13 @@
  <title>Friends Bakery Sales Analytics</title>
  <link rel="manifest" href="manifest.webmanifest">
  <link rel="stylesheet" href="css/style.css">
- <link rel="stylesheet" href="css/front.css?v=premium-responsive-v2">
+ <link rel="stylesheet" href="css/front.css?v=drawer-layout-v2">
 </head>
 <body>
 <a class="skip-link" href="#app">Skip to main content</a>
 <header class="topbar">
  <button id="menuBtn" class="menu-btn" type="button" aria-label="Open menu" aria-controls="drawer" aria-expanded="false">☰</button>
- <div class="brand"><span class="brand-gold">Friends Bakery</span><span class="brand-subtitle">Sales Analytics</span></div>
- <nav class="desktop-nav" aria-label="Primary navigation">
-  <button type="button" onclick="show('home')" aria-label="Home">Home</button>
-  <button type="button" onclick="show('dashboard')">Dashboard</button>
-  <button type="button" onclick="show('sales')">Sales</button>
-  <button type="button" onclick="show('products')">Products</button>
-  <button type="button" onclick="show('inventory')">Inventory</button>
-  <button type="button" onclick="show('reports')">Reports</button>
- </nav>
+ <div class="brand"><span class="brand-gold">Friends Bakery</span> <span>Sales Analytics</span></div>
  <div class="head-btns">
   <label class="sr-only" for="branchSel">Branch</label>
   <select id="branchSel" aria-label="Select branch" onchange="localStorage.setItem('fb_active_branch_id',this.value);render()"></select>
@@ -48,7 +40,7 @@
 <script src="js/site-fixes.js?v=sale-delete-v1"></script>
 <script src="js/cross-device-sync.js?v=cross-device-v7"></script>
 <script src="js/loyalty.js"></script>
-<script src="js/drawer.js?v=remove-license-v1"></script>
+<script src="js/drawer.js?v=drawer-layout-v2"></script>
 <script src="js/front-page.js?v=celebration-visible"></script>
 <script src="js/delete-fix.js?v=delete-v1"></script>
 <script src="js/stable-product.js?v=stable-product-v2"></script>
