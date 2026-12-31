@@ -114,9 +114,11 @@ function render(){let t=totals(scoped(db.sales)),tt=totals(scoped(db.sales).filt
  else if(page=='customers'){$('#app').innerHTML=`<h2>👥 Customers & Loyalty</h2>
   <div class="card"><div class="row"><input id="cn" placeholder="Customer name"><input id="cp" placeholder="Phone (optional)"></div>
   <button onclick="addCustomer()">Add Customer (auto FB-00001 ID)</button></div>
-  ${db.customers.map(c=>{let s=db.sales.filter(x=>x.customer==c.id&&x.status=='Completed');let tot=totals(s).net;
+  <p class="muted">${db.customers.length} customers. Customer records remain saved when they have no sales.</p>
+  ${db.customers.map(c=>{let s=salesForCustomer(c).filter(x=>x.status=='Completed');let tot=totals(s).net;
    let sil=s.filter(x=>saleNet(x)>=300&&saleNet(x)<500).length,gold=s.filter(x=>saleNet(x)>=500&&saleNet(x)<700).length,plat=s.filter(x=>saleNet(x)>=700).length;
    return `<div class="card"><b>${c.id} — ${c.name}</b> <span class="muted">${c.phone||''}</span>
+   <button class="ghost" type="button" data-delete-customer-id="${escapeHtml(c.id)}" aria-label="Delete customer ${escapeHtml(c.id)}">Delete Customer</button>
    <p>Total spent <b>${fmt(tot)}</b> • Visits ${s.length} • Avg bill ${fmt(s.length?tot/s.length:0)}</p>
    <p>SILVER ELIGIBLE (${sil} bills of ₹300–499)</p><div class="bar"><i style="width:${Math.min(100,sil*20)}%"></i></div>
    <p>GOLD ELIGIBLE (${gold} bills of ₹500–699)</p><div class="bar"><i style="width:${Math.min(100,gold*20)}%"></i></div>

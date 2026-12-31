@@ -79,7 +79,8 @@ instead of browser-generated confirmation or prompt popups.
 
 On the **Sales Transactions** page, the customer filter lists only customers
 with linked sales; selecting one shows their saved details and filters their
-invoices. Use **Delete Customer** in a linked sale's Action column and confirm
-to permanently remove that customer and all linked sales across branches.
-Product stock is not adjusted by this deletion. Invoice/customer/product search
-and payment filters remain available.
+invoices. The **Customers & Loyalty** page lists every saved customer, including
+customers with no sales, and provides a **Delete Customer** action on each
+customer card. Confirming deletion permanently removes that customer and all
+linked sales across branches. Product stock is not adjusted by this deletion.
+Invoice/customer/product search and payment filters remain available.

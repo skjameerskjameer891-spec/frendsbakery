@@ -101,7 +101,7 @@
 
     return appDialog.runConfirmed('delete-customer:' + customer.id, {
       title: 'Delete Customer?',
-      message: 'Delete this customer and their linked sales? Product stock will not change.',
+      message: 'Permanently delete this customer and all linked sales across branches? Product stock will not change.',
       confirmText: 'Delete'
     }, () => {
       const currentCustomer = db.customers.find(item => String(item.id) === String(customerId));
@@ -162,13 +162,22 @@
   window.deleteAuditEntry = async function (index) {
     const auditIndex = Number(index);
     if (!Number.isInteger(auditIndex) || auditIndex < 0 || auditIndex >= db.audit.length) return toast('Audit entry not found');
-    return appDialog.runConfirmed('delete-audit:' + auditIndex, {
+    const entry = db.audit[auditIndex];
+    const occurrence = db.audit.slice(0, auditIndex).filter(item => item === entry).length;
+    return appDialog.runConfirmed('delete-audit:' + entry + ':' + occurrence, {
       title: 'Delete Audit Entry?',
       message: 'Are you sure you want to delete this audit entry?',
       confirmText: 'Delete'
     }, () => {
-      if (auditIndex >= db.audit.length) return toast('Audit entry not found');
-      commitDbChange(['audit'], () => { db.audit = db.audit.filter((entry, currentIndex) => currentIndex !== auditIndex); });
+      let matches = 0;
+      const currentIndex = db.audit.findIndex(item => {
+        if (item !== entry) return false;
+        if (matches === occurrence) return true;
+        matches++;
+        return false;
+      });
+      if (currentIndex < 0) return toast('Audit entry not found');
+      commitDbChange(['audit'], () => { db.audit = db.audit.filter((item, index) => index !== currentIndex); });
       render();
       toast('Audit log entry deleted');
     }, 'Audit entry deletion failed. Please try again.');

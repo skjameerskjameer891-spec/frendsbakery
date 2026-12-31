@@ -17,7 +17,9 @@
       if (!match || typeof db === 'undefined') return;
       if (card.querySelector('.customer-purchase-summary')) return;
 
-      const sales = db.sales.filter(s => s.customer === match[1] && s.status === 'Completed');
+      const customer = db.customers.find(item => String(item.id) === match[1]);
+      if (!customer) return;
+      const sales = salesForCustomer(customer).filter(s => s.status === 'Completed');
       const totalPurchases = sales.length;
       const amountCounts = {};
       sales.forEach(sale => {
